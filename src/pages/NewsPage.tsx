@@ -78,22 +78,15 @@ const NewsPage: React.FC = () => {
           component="h1" 
           gutterBottom
           sx={{ 
-            mb: 4,
-            position: 'relative',
-            display: 'inline-block',
-            '&:after': {
-              content: '""',
-              position: 'absolute',
-              width: '100%',
-              height: '4px',
-              bottom: '-8px',
-              left: 0,
-              backgroundColor: 'primary.main',
-              borderRadius: '2px'
-            }
+            mb: 1,
+            fontWeight: 700,
+            letterSpacing: '-0.022em',
           }}
         >
           News
+        </Typography>
+        <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: 480 }}>
+          Updates and shorter posts.
         </Typography>
       </motion.div>
 

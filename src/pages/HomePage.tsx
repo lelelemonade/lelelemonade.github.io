@@ -9,13 +9,14 @@ import {
   Container,
   Button
 } from '@mui/material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link } from 'react-router-dom';
 import HeroSection from '../components/HeroSection';
 import ContactSection from '../components/ContactSection';
 import AnimatedCard from '../components/AnimatedCard';
 import SkillChip from '../components/SkillChip';
 import { getBlogPosts, getNewsPosts, Post } from '../utils/markdownLoader';
+import { fadeUp } from '../utils/motion';
 import { 
   Code as CodeIcon, 
   Storage as StorageIcon,
@@ -25,10 +26,17 @@ import {
   Bolt as BoltIcon
 } from '@mui/icons-material';
 
+const sectionTitleSx = {
+  fontWeight: 700,
+  letterSpacing: '-0.022em',
+  mb: 1,
+};
+
 const HomePage: React.FC = () => {
   const [latestBlogs, setLatestBlogs] = useState<Post[]>([]);
   const [latestNews, setLatestNews] = useState<Post[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const prefersReducedMotion = useReducedMotion();
 
   useEffect(() => {
     async function fetchContent(): Promise<void> {
@@ -56,83 +64,65 @@ const HomePage: React.FC = () => {
     'React', 'Python', 'Rust', 'Linux', 'Agile'
   ];
 
+  const aboutItems = [
+    { icon: <CodeIcon />, text: 'Super experienced backend software engineer.' },
+    { icon: <StorageIcon />, text: 'Manage large scale distributed systems and high performance application.' },
+    { icon: <EngineeringIcon />, text: 'Know how to make things done, and know under the hood.' },
+    { icon: <LayersIcon />, text: 'Flesh is body, beer is soul.' },
+    { icon: <SmartToyIcon />, text: 'Interested in using AI product, but not figure out how AI works.' },
+    { icon: <BoltIcon />, text: 'I do things first, without thinking consequences.' },
+  ];
+
+  const motionProps = (delay: number) =>
+    prefersReducedMotion
+      ? { initial: { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: 0.2, delay } }
+      : fadeUp(delay);
+
   return (
     <Box>
       <HeroSection />
       
-      <Container maxWidth="lg">
-        {/* About Me Section */}
-        <Box sx={{ mb: 8 }}>
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-          >
-            <Typography 
-              variant="h3" 
-              component="h2" 
-              gutterBottom
-              sx={{ 
-                position: 'relative',
-                display: 'inline-block',
-                mb: 4,
-                '&:after': {
-                  content: '""',
-                  position: 'absolute',
-                  width: '100%',
-                  height: '4px',
-                  bottom: '-8px',
-                  left: 0,
-                  backgroundColor: 'primary.main',
-                  borderRadius: '2px'
-                }
-              }}
-            >
+      <Container maxWidth="lg" disableGutters>
+        <Box sx={{ mb: 10 }}>
+          <motion.div {...motionProps(0)}>
+            <Typography variant="h3" component="h2" sx={sectionTitleSx}>
               About Me
+            </Typography>
+            <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: 540 }}>
+              A few things that tend to stay true.
             </Typography>
           </motion.div>
           
           <Grid container spacing={4}>
             <Grid size={{ xs: 12, md: 7 }}>
-              <motion.div
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.5, delay: 0.2 }}
-              >
-                <Box sx={{ pl: 2, borderLeft: '3px solid', borderColor: 'primary.main' }}>
-                  <Typography variant="body1" component="p" sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <CodeIcon sx={{ mr: 1, color: 'primary.main' }} /> 
-                    Super experienced backend software engineer.
-                  </Typography>
-                  <Typography variant="body1" component="p" sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <StorageIcon sx={{ mr: 1, color: 'primary.main' }} /> 
-                    Manage large scale distributed systems and high performance application.
-                  </Typography>
-                  <Typography variant="body1" component="p" sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <EngineeringIcon sx={{ mr: 1, color: 'primary.main' }} /> 
-                    Know how to make things done, and know under the hood.
-                  </Typography>
-                  <Typography variant="body1" component="p" sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <LayersIcon sx={{ mr: 1, color: 'primary.main' }} /> 
-                    Flesh is body, beer is soul.
-                  </Typography>
-                  <Typography variant="body1" component="p" sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <SmartToyIcon sx={{ mr: 1, color: 'primary.main' }} /> 
-                    Interested in using AI product, but not figure out how AI works.
-                  </Typography>
-                  <Typography variant="body1" component="p" sx={{ display: 'flex', alignItems: 'center', mb: 2 }}>
-                    <BoltIcon sx={{ mr: 1, color: 'primary.main' }} /> 
-                    I do things first, without thinking consequences.
-                  </Typography>
-                </Box>
-              </motion.div>
+              <Box sx={{ display: 'flex', flexDirection: 'column', gap: 2.5 }}>
+                {aboutItems.map((item, index) => (
+                  <motion.div key={item.text} {...motionProps(0.05 + index * 0.04)}>
+                    <Box sx={{ display: 'flex', alignItems: 'flex-start', gap: 1.5 }}>
+                      <Box
+                        sx={{
+                          color: 'primary.main',
+                          display: 'flex',
+                          mt: 0.25,
+                          opacity: 0.9,
+                        }}
+                      >
+                        {item.icon}
+                      </Box>
+                      <Typography variant="body1" component="p" sx={{ color: 'text.primary' }}>
+                        {item.text}
+                      </Typography>
+                    </Box>
+                  </motion.div>
+                ))}
+              </Box>
             </Grid>
             
             <Grid size={{ xs: 12, md: 5 }}>
               <motion.div
-                initial={{ opacity: 0, x: 50 }}
-                animate={{ opacity: 1, x: 0 }}
-                transition={{ duration: 0.5, delay: 0.3 }}
+                initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
+                animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
+                transition={{ type: 'spring', bounce: 0, duration: 0.5, delay: 0.15 }}
               >
                 <Box 
                   component="img"
@@ -143,23 +133,23 @@ const HomePage: React.FC = () => {
                     maxWidth: 400,
                     height: 'auto',
                     display: { xs: 'none', md: 'block' },
-                    mx: 'auto'
+                    mx: 'auto',
+                    opacity: 0.92,
                   }}
                 />
               </motion.div>
             </Grid>
           </Grid>
           
-          {/* Skills Section */}
-          <Box sx={{ mt: 6 }}>
-            <Typography variant="h6" component="h3" gutterBottom sx={{ mb: 2 }}>My Skills</Typography>
-            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+          <Box sx={{ mt: 7 }}>
+            <Typography variant="h6" component="h3" gutterBottom sx={{ mb: 2.5, fontWeight: 600 }}>
+              My Skills
+            </Typography>
+            <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.75 }}>
               {skills.map((skill, index) => (
                 <motion.div
                   key={skill}
-                  initial={{ opacity: 0, y: 20 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ duration: 0.3, delay: 0.1 + index * 0.03 }}
+                  {...motionProps(0.02 + index * 0.015)}
                 >
                   <SkillChip skill={skill} />
                 </motion.div>
@@ -168,42 +158,25 @@ const HomePage: React.FC = () => {
           </Box>
         </Box>
         
-        <Divider sx={{ my: 6 }} />
+        <Divider sx={{ my: 8 }} />
         
-        {/* Latest Blogs */}
-        <Box sx={{ mb: 8 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
-            <Typography 
-              variant="h3" 
-              component="h2"
-              sx={{ 
-                position: 'relative',
-                display: 'inline-block',
-                '&:after': {
-                  content: '""',
-                  position: 'absolute',
-                  width: '100%',
-                  height: '4px',
-                  bottom: '-8px',
-                  left: 0,
-                  backgroundColor: 'primary.main',
-                  borderRadius: '2px'
-                }
-              }}
-            >
+        <Box sx={{ mb: 10 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 4, gap: 2, flexWrap: 'wrap' }}>
+            <Typography variant="h3" component="h2" sx={sectionTitleSx}>
               Latest Blogs
             </Typography>
             <Button 
               component={Link} 
               to="/blog" 
-              variant="outlined"
+              variant="text"
+              sx={{ fontWeight: 500 }}
             >
               View All
             </Button>
           </Box>
           
           {loading ? (
-            <Typography>Loading latest blogs...</Typography>
+            <Typography color="text.secondary">Loading latest blogs...</Typography>
           ) : latestBlogs.length > 0 ? (
             <Grid container spacing={3}>
               {latestBlogs.map((post, index) => (
@@ -221,7 +194,7 @@ const HomePage: React.FC = () => {
           ) : (
             <Card sx={{ p: 3, textAlign: 'center' }}>
               <CardContent>
-                <Typography variant="body1">
+                <Typography variant="body1" color="text.secondary">
                   No blog posts found. Add markdown files to the src/content/blogs directory to see them here.
                 </Typography>
               </CardContent>
@@ -229,42 +202,25 @@ const HomePage: React.FC = () => {
           )}
         </Box>
         
-        <Divider sx={{ my: 6 }} />
+        <Divider sx={{ my: 8 }} />
         
-        {/* Latest News */}
-        <Box sx={{ mb: 8 }}>
-          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', mb: 4 }}>
-            <Typography 
-              variant="h3" 
-              component="h2"
-              sx={{ 
-                position: 'relative',
-                display: 'inline-block',
-                '&:after': {
-                  content: '""',
-                  position: 'absolute',
-                  width: '100%',
-                  height: '4px',
-                  bottom: '-8px',
-                  left: 0,
-                  backgroundColor: 'primary.main',
-                  borderRadius: '2px'
-                }
-              }}
-            >
+        <Box sx={{ mb: 10 }}>
+          <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', mb: 4, gap: 2, flexWrap: 'wrap' }}>
+            <Typography variant="h3" component="h2" sx={sectionTitleSx}>
               Latest News
             </Typography>
             <Button 
               component={Link} 
               to="/news" 
-              variant="outlined"
+              variant="text"
+              sx={{ fontWeight: 500 }}
             >
               View All
             </Button>
           </Box>
           
           {loading ? (
-            <Typography>Loading latest news...</Typography>
+            <Typography color="text.secondary">Loading latest news...</Typography>
           ) : latestNews.length > 0 ? (
             <Grid container spacing={3}>
               {latestNews.map((post, index) => (
@@ -282,7 +238,7 @@ const HomePage: React.FC = () => {
           ) : (
             <Card sx={{ p: 3, textAlign: 'center' }}>
               <CardContent>
-                <Typography variant="body1">
+                <Typography variant="body1" color="text.secondary">
                   No news found. Add markdown files to the src/content/news directory to see them here.
                 </Typography>
               </CardContent>
@@ -290,7 +246,6 @@ const HomePage: React.FC = () => {
           )}
         </Box>
         
-        {/* Contact Section */}
         <ContactSection />
         
       </Container>

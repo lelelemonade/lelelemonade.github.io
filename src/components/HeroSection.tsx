@@ -1,47 +1,62 @@
 import React from 'react';
 import { Box, Typography, Container, Button, Avatar, Theme } from '@mui/material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { ArrowForward as ArrowForwardIcon } from '@mui/icons-material';
 import { Link } from 'react-router-dom';
 import avatarImage from '../assets/images/me.jpg';
 import AudioPlayer from './AudioPlayer';
+import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 
 const HeroSection: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <Box
       sx={{
         position: 'relative',
         overflow: 'hidden',
         py: { xs: 8, md: 12 },
-        mb: 6,
-        borderRadius: 4,
-        background: (theme: Theme) => `linear-gradient(135deg, ${theme.palette.primary.dark} 0%, ${theme.palette.primary.main} 100%)`,
+        mb: 8,
+        borderRadius: { xs: 4, md: 5 },
+        background: (theme: Theme) =>
+          theme.palette.mode === 'dark'
+            ? 'radial-gradient(ellipse 80% 60% at 70% 20%, rgba(10, 132, 255, 0.18) 0%, transparent 55%), linear-gradient(180deg, #1c1c1e 0%, #000000 100%)'
+            : 'radial-gradient(ellipse 80% 60% at 70% 15%, rgba(0, 113, 227, 0.1) 0%, transparent 55%), linear-gradient(180deg, #ffffff 0%, #f5f5f7 100%)',
+        border: (theme: Theme) =>
+          `1px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)'}`,
       }}
     >
-      <Container maxWidth="lg">
+      <Container maxWidth="lg" sx={{ position: 'relative', zIndex: 1 }}>
         <Box
           sx={{
             display: 'flex',
             flexDirection: { xs: 'column', md: 'row' },
             alignItems: 'center',
             justifyContent: 'space-between',
-            gap: 4,
+            gap: { xs: 5, md: 6 },
           }}
         >
-          <Box sx={{ maxWidth: { xs: '100%', md: '60%' } }}>
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5 }}
-            >
-              <Box sx={{ display: 'block', mb: 1 }}>
+          <Box sx={{ maxWidth: { xs: '100%', md: '58%' }, textAlign: { xs: 'center', md: 'left' } }}>
+            <motion.div {...(prefersReducedMotion ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : fadeUp(0))}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: { xs: 'center', md: 'flex-start' },
+                  flexWrap: 'wrap',
+                  gap: 1,
+                  mb: 2,
+                }}
+              >
                 <Typography
                   component="h1"
-                  variant="h2"
-                  gutterBottom
-                  sx={{ display: 'inline', mr: 1, fontWeight: 'bold', color: 'white' }}
+                  variant="h1"
+                  sx={{
+                    fontWeight: 700,
+                    color: 'text.primary',
+                  }}
                 >
-                  Hello, I'm ZhongLi Shen(沈仲黎)
+                  ZhongLi Shen
                 </Typography>
                 <Box component="span" sx={{ display: 'inline-flex', verticalAlign: 'middle' }}>
                   <AudioPlayer
@@ -50,109 +65,104 @@ const HeroSection: React.FC = () => {
                   />
                 </Box>
               </Box>
-            </motion.div>
-            
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.2 }}
-            >
               <Typography
                 variant="h5"
                 component="p"
-                sx={{ mb: 4, opacity: 0.9, color: 'white' }}
+                sx={{
+                  mb: 1,
+                  fontWeight: 500,
+                  color: 'text.secondary',
+                  letterSpacing: '-0.015em',
+                }}
+              >
+                沈仲黎
+              </Typography>
+            </motion.div>
+            
+            <motion.div {...(prefersReducedMotion ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : fadeUp(0.08))}>
+              <Typography
+                variant="h5"
+                component="p"
+                sx={{
+                  mb: 4,
+                  mt: 2,
+                  color: 'text.secondary',
+                  fontWeight: 400,
+                  maxWidth: 480,
+                  mx: { xs: 'auto', md: 0 },
+                  lineHeight: 1.4,
+                }}
               >
                 Welcome to my personal website where I share my journey, thoughts, and experiences.
               </Typography>
             </motion.div>
             
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ duration: 0.5, delay: 0.4 }}
-            >
-              <Box sx={{ display: 'flex', gap: 2, flexWrap: 'wrap' }}>
-                <Button
-                  component={Link}
-                  to="/blog"
-                  variant="contained"
-                  size="large"
-                  endIcon={<ArrowForwardIcon />}
-                  sx={{
-                    backgroundColor: 'white',
-                    color: 'primary.main',
-                    '&:hover': {
-                      backgroundColor: 'rgba(255, 255, 255, 0.9)',
-                    },
-                  }}
-                >
-                  Read My Blog
-                </Button>
-                <Button
-                  component={Link}
-                  to="/news"
-                  variant="outlined"
-                  size="large"
-                  sx={{
-                    borderColor: 'white',
-                    color: 'white',
-                    '&:hover': {
-                      borderColor: 'white',
-                      backgroundColor: 'rgba(255, 255, 255, 0.1)',
-                    },
-                  }}
-                >
-                  Latest News
-                </Button>
+            <motion.div {...(prefersReducedMotion ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : fadeUp(0.16))}>
+              <Box
+                sx={{
+                  display: 'flex',
+                  gap: 1.5,
+                  flexWrap: 'wrap',
+                  justifyContent: { xs: 'center', md: 'flex-start' },
+                }}
+              >
+                <motion.div {...pressScale}>
+                  <Button
+                    component={Link}
+                    to="/blog"
+                    variant="contained"
+                    size="large"
+                    endIcon={<ArrowForwardIcon />}
+                  >
+                    Read My Blog
+                  </Button>
+                </motion.div>
+                <motion.div {...pressScale}>
+                  <Button
+                    component={Link}
+                    to="/news"
+                    variant="outlined"
+                    size="large"
+                    sx={{
+                      borderColor: 'divider',
+                      color: 'text.primary',
+                      '&:hover': {
+                        borderColor: 'text.secondary',
+                        backgroundColor: 'action.hover',
+                      },
+                    }}
+                  >
+                    Latest News
+                  </Button>
+                </motion.div>
               </Box>
             </motion.div>
           </Box>
           
           <motion.div
-            initial={{ opacity: 0, scale: 0.8 }}
-            animate={{ opacity: 1, scale: 1 }}
-            transition={{ duration: 0.5, delay: 0.3 }}
-            whileHover={{ scale: 1.05 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
+            animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+            transition={appleSpring.gentle}
+            whileHover={prefersReducedMotion ? undefined : { scale: 1.02 }}
+            whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
           >
             <Avatar
               src={avatarImage}
               alt="ZhongLi Shen"
               sx={{
-                width: { xs: 200, md: 280 },
-                height: { xs: 200, md: 280 },
-                border: '4px solid white',
-                boxShadow: '0 10px 30px rgba(0,0,0,0.3)',
+                width: { xs: 180, md: 260 },
+                height: { xs: 180, md: 260 },
+                border: (theme: Theme) =>
+                  `3px solid ${theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.9)'}`,
+                boxShadow: (theme: Theme) =>
+                  theme.palette.mode === 'dark'
+                    ? '0 20px 50px rgba(0,0,0,0.5)'
+                    : '0 20px 50px rgba(0,0,0,0.12)',
               }}
             />
           </motion.div>
         </Box>
       </Container>
-      
-      {/* Decorative elements */}
-      <Box
-        sx={{
-          position: 'absolute',
-          top: -100,
-          right: -100,
-          width: 300,
-          height: 300,
-          borderRadius: '50%',
-          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-          zIndex: 0,
-        }}
-      />
-      <Box
-        sx={{
-          position: 'absolute',
-          bottom: -50,
-          left: -50,
-          width: 200,
-          height: 200,
-          borderRadius: '50%',
-          backgroundColor: 'rgba(255, 255, 255, 0.1)',
-          zIndex: 0,
-        }}
-      />
     </Box>
   );
 };

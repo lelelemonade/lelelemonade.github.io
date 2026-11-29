@@ -210,19 +210,24 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
       >
         <motion.div
           layout
-          whileHover={{ scale: 1.01 }}
-          transition={{ type: 'spring', stiffness: 300 }}
+          whileHover={{ y: -2 }}
+          whileTap={{ scale: 0.99 }}
+          transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
         >
           <Paper
-            elevation={3}
+            elevation={0}
             sx={{
               p: 3,
-              borderRadius: 2,
-              borderLeft: `4px solid ${theme.palette.primary.main}`,
-              transition: 'all 0.3s ease',
+              borderRadius: 3,
+              border: 1,
+              borderColor: 'divider',
+              borderLeft: `3px solid ${theme.palette.primary.main}`,
+              transition: 'box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1)',
               cursor: 'pointer',
               '&:hover': {
-                boxShadow: 6,
+                boxShadow: theme.palette.mode === 'dark'
+                  ? '0 8px 28px rgba(0, 0, 0, 0.4)'
+                  : '0 8px 28px rgba(0, 0, 0, 0.08)',
               },
               position: 'relative',
               zIndex: 2,

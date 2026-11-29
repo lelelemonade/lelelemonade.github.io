@@ -73,19 +73,9 @@ const GalleryPage: React.FC = () => {
           component="h1"
           gutterBottom
           sx={{
-            mb: 4,
-            position: 'relative',
-            display: 'inline-block',
-            '&:after': {
-              content: '""',
-              position: 'absolute',
-              width: '100%',
-              height: '4px',
-              bottom: '-8px',
-              left: 0,
-              backgroundColor: 'primary.main',
-              borderRadius: '2px'
-            }
+            mb: 1,
+            fontWeight: 700,
+            letterSpacing: '-0.022em',
           }}
         >
           Gallery

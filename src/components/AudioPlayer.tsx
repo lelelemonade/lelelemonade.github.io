@@ -79,8 +79,8 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioFile, tooltipText }) => 
         
         // Create gradient for bars
         const gradient = ctx.createLinearGradient(0, 0, 0, height);
-        gradient.addColorStop(0, '#90caf9');
-        gradient.addColorStop(1, '#1976d2');
+        gradient.addColorStop(0, '#409cff');
+        gradient.addColorStop(1, '#0071e3');
         
         ctx.fillStyle = gradient;
         ctx.fillRect(x, height - barHeight, barWidth, barHeight);

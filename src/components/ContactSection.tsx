@@ -1,19 +1,19 @@
 import React from 'react';
 import {Box, Typography, Container, IconButton, Paper, Tooltip, Grid, useTheme} from '@mui/material';
-import {motion} from 'framer-motion';
+import {motion, useReducedMotion} from 'framer-motion';
 import {
     Email as EmailIcon,
     GitHub as GitHubIcon,
     LinkedIn as LinkedInIcon
 } from '@mui/icons-material';
+import { appleSpring, fadeUpInView } from '../utils/motion';
 
-// Discord icon SVG component
 const DiscordIcon: React.FC = () => {
     return (
         <svg
             xmlns="http://www.w3.org/2000/svg"
-            width="32"
-            height="32"
+            width="28"
+            height="28"
             viewBox="0 0 127.14 96.36"
             fill="currentColor"
         >
@@ -23,13 +23,12 @@ const DiscordIcon: React.FC = () => {
     );
 };
 
-// LeetCode icon SVG component
 const LeetCodeIcon: React.FC = () => {
     return (
         <svg
-            height="32"
+            height="28"
             viewBox="0 0 32 32"
-            width="32"
+            width="28"
             xmlns="http://www.w3.org/2000/svg"
         >
             <path
@@ -46,8 +45,8 @@ interface SocialLink {
 }
 
 const ContactSection: React.FC = () => {
-    // Read the mode from the active MUI theme so the section re-renders on toggle
     const {palette: {mode}} = useTheme();
+    const prefersReducedMotion = useReducedMotion();
 
     const socialLinks: SocialLink[] = [
         {
@@ -60,7 +59,7 @@ const ContactSection: React.FC = () => {
             name: 'GitHub',
             icon: <GitHubIcon fontSize="large"/>,
             url: 'https://github.com/lelelemonade',
-            color: '#171515'
+            color: mode === 'dark' ? '#f5f5f7' : '#1d1d1f'
         },
         {
             name: 'LinkedIn',
@@ -87,68 +86,64 @@ const ContactSection: React.FC = () => {
             component="section"
             id="contact"
             sx={{
-                py: 8,
+                py: { xs: 7, md: 9 },
+                px: { xs: 2, md: 3 },
                 background: mode === 'dark'
-                    ? 'linear-gradient(135deg, #1e1e1e 0%, #2d2d2d 100%)'
-                    : 'linear-gradient(135deg, #f5f5f5 0%, #e0e0e0 100%)',
-                borderRadius: 4,
-                mb: 6,
+                    ? 'radial-gradient(ellipse at 50% 0%, rgba(10, 132, 255, 0.12) 0%, transparent 55%), #1c1c1e'
+                    : 'radial-gradient(ellipse at 50% 0%, rgba(0, 113, 227, 0.06) 0%, transparent 55%), #ffffff',
+                borderRadius: 5,
+                mb: 4,
+                border: 1,
+                borderColor: 'divider',
             }}
         >
-            <Container maxWidth="lg">
-                <motion.div
-                    initial={{opacity: 0, y: 20}}
-                    whileInView={{opacity: 1, y: 0}}
-                    viewport={{once: true}}
-                    transition={{duration: 0.5}}
-                >
+            <Container maxWidth="lg" disableGutters>
+                <motion.div {...(prefersReducedMotion ? { initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true } } : fadeUpInView(0))}>
                     <Typography
                         component="h2"
                         variant="h3"
                         align="center"
                         gutterBottom
-                        sx={{mb: 4, fontWeight: 'bold'}}
+                        sx={{ mb: 1.5, fontWeight: 700, letterSpacing: '-0.022em' }}
                     >
                         Get In Touch
                     </Typography>
 
                     <Typography
-                        variant="h6"
+                        variant="body1"
                         component="p"
                         align="center"
                         color="text.secondary"
-                        sx={{maxWidth: 700, mx: 'auto', mb: 6}}
+                        sx={{ maxWidth: 520, mx: 'auto', mb: 5, lineHeight: 1.5 }}
                     >
-                        Feel free to reach out to me through any of these platforms. I'm always open to discussing new
-                        projects, creative ideas, or opportunities to be part of your vision.
+                        Feel free to reach out through any of these platforms. Always open to new projects, ideas, or opportunities.
                     </Typography>
                 </motion.div>
 
-                <Grid container spacing={3} sx={{justifyContent: 'center'}}>
+                <Grid container spacing={2} sx={{ justifyContent: 'center' }}>
                     {socialLinks.map((link, index) => (
                         <Grid key={link.name}>
                             <motion.div
-                                initial={{opacity: 0, y: 20}}
-                                whileInView={{opacity: 1, y: 0}}
-                                viewport={{once: true}}
-                                transition={{duration: 0.5, delay: index * 0.1}}
+                                {...(prefersReducedMotion
+                                  ? { initial: { opacity: 0 }, whileInView: { opacity: 1 }, viewport: { once: true } }
+                                  : fadeUpInView(index * 0.05))}
                             >
                                 <Paper
-                                    elevation={3}
                                     component={motion.div}
-                                    whileHover={{
-                                        scale: 1.05,
-                                        boxShadow: '0px 10px 25px rgba(0,0,0,0.2)'
-                                    }}
+                                    whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
+                                    whileTap={prefersReducedMotion ? undefined : { scale: 0.97 }}
                                     sx={{
                                         p: 2,
                                         display: 'flex',
                                         flexDirection: 'column',
                                         alignItems: 'center',
                                         borderRadius: 3,
-                                        width: 120,
-                                        height: 120,
-                                        justifyContent: 'center'
+                                        width: 112,
+                                        height: 112,
+                                        justifyContent: 'center',
+                                        border: 1,
+                                        borderColor: 'divider',
+                                        backgroundColor: mode === 'dark' ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.02)',
                                     }}
                                 >
                                     <Tooltip title={`Connect on ${link.name}`}>
@@ -159,16 +154,13 @@ const ContactSection: React.FC = () => {
                                             aria-label={link.name}
                                             sx={{
                                                 color: link.color,
-                                                mb: 1,
-                                                '&:hover': {
-                                                    backgroundColor: 'rgba(0,0,0,0.04)'
-                                                }
+                                                mb: 0.5,
                                             }}
                                         >
                                             {link.icon}
                                         </IconButton>
                                     </Tooltip>
-                                    <Typography variant="body2" sx={{fontWeight: 'medium'}}>
+                                    <Typography variant="caption" sx={{ fontWeight: 500, color: 'text.secondary' }}>
                                         {link.name}
                                     </Typography>
                                 </Paper>
