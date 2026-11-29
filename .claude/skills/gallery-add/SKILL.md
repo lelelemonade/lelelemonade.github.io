@@ -115,7 +115,19 @@ Append to the `gallery` array in `src/content/gallery/index.ts`, matching the fi
 the entries above it. Array order does not matter — the page sorts by name — so appending is fine
 and keeps the diff clean.
 
-The `id` is a lowercase slug, unique in the file, and it is what the logo file is named after.
+The `id` is a lowercase slug, unique across the **whole** catalog (including every nested app), and
+it is what the logo file is named after.
+
+#### Suites / sub-apps
+
+When the user points at a product **family** (ArtCraft and its Craft apps, or similar), do **not**
+flatten every app into its own top-level card. Add one suite parent with an `apps: SoftwareApp[]`
+array. Nested apps use the same fields as a standalone entry but must not nest further.
+
+- Gather facts for the parent **and** each sub-app (same `gather.sh` flow per repo).
+- Put each sub-app logo at `logos/<sub-app-id>.<ext>`.
+- Prefer nesting under an existing suite when the brand already has a parent entry.
+- Search/filters match parent or any child; a child hit auto-expands the suite on the page.
 
 ### 5. Verify
 
@@ -167,3 +179,5 @@ pass, and the build is the same cost for one entry or six.
   and rots.
 - **Do not invent a category to avoid asking.** Adding a key to `CATEGORIES` changes the site's
   taxonomy, which is the user's call.
+- **Do not flatten a suite into sibling top-level cards** when the products share a brand and a
+  launcher/homepage. Use `apps` on the parent instead.

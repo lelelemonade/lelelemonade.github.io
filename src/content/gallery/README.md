@@ -7,7 +7,7 @@ Everything is static and lives in this repo — no runtime fetches, no external 
 src/content/gallery/
 ├── index.ts     ← the catalog (edit this)
 ├── types.ts     ← Software type + category / platform vocabularies
-├── logos/       ← logo files, one per entry
+├── logos/       ← logo files, one per entry (and per nested app)
 └── README.md
 ```
 
@@ -35,10 +35,50 @@ src/content/gallery/
 3. Run `pnpm build` (or `pnpm dev`) — TypeScript catches unknown categories, platforms
    and pricing values.
 
-Entries render sorted by name, so the order in `index.ts` does not matter.
+Top-level entries render sorted by name, so the order in `index.ts` does not matter.
 
 Cards deliberately carry no feature list: they point at the upstream repo and the
 official site, which is where an up-to-date feature list lives.
+
+## Suites and sub-apps
+
+When a project is a **family** of apps (ArtCraft → PhotoCraft, FilmCraft, …), use one
+top-level suite entry with an `apps` array. Nested apps use the same fields as a
+standalone entry, but they must **not** nest further (`apps` is only valid on the
+suite parent).
+
+```ts
+{
+  id: 'artcraft',
+  name: 'ArtCraft',
+  tagline: '…',
+  category: 'creative',
+  platforms: ['macos', 'windows', 'linux', 'web'],
+  pricing: 'free',
+  upstream: 'https://github.com/storytold/artcraft',
+  website: 'https://getartcraft.com',
+  logo: 'artcraft.png',
+  apps: [
+    {
+      id: 'photocraft',
+      name: 'PhotoCraft',
+      tagline: '…',
+      category: 'creative',
+      platforms: ['macos', 'windows', 'linux', 'web'],
+      pricing: 'free',
+      upstream: 'https://github.com/storytold/photocraft',
+      website: 'https://getartcraft.com/apps/photocraft',
+      logo: 'photocraft.png',
+    },
+    // …
+  ],
+}
+```
+
+- Every `id` (parent and nested) must be unique across the whole catalog.
+- Search and filters match the suite **or** any nested app; a child hit auto-expands
+  the suite card and highlights the matching row.
+- Prefer a suite over many sibling top-level cards when the products share a brand.
 
 ## Pricing
 
@@ -57,7 +97,8 @@ platform, also add it to `PLATFORM_ORDER` (chip display order) and map an icon f
 [`src/components/platformIcons.tsx`](../../components/platformIcons.tsx), which both the
 cards and the platform filter read; for a pricing tier, map a chip color and tooltip hint
 in [`src/components/SoftwareCard.tsx`](../../components/SoftwareCard.tsx). Category and
-platform filter chips are derived automatically and only appear once they have entries.
+platform filter chips are derived automatically and only appear once they have entries
+(counts include nested apps).
 
 ## Logos and trademarks
 
