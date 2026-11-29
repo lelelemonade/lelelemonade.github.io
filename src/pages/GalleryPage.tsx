@@ -11,38 +11,41 @@ import {
   Typography,
 } from '@mui/material';
 import { Search as SearchIcon } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import SoftwareCard from '../components/SoftwareCard';
 import { platformIcons } from '../components/platformIcons';
 import { CategoryId, PlatformId } from '../content/gallery/types';
-import { getCategories, getGallery, getPlatforms } from '../utils/galleryLoader';
+import {
+  entryMatchesFilters,
+  getCategories,
+  getGallery,
+  getPlatforms,
+} from '../utils/galleryLoader';
+import { appleSpring } from '../utils/motion';
 
 const GalleryPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedCategories, setSelectedCategories] = useState<CategoryId[]>([]);
   const [selectedPlatforms, setSelectedPlatforms] = useState<PlatformId[]>([]);
+  const prefersReducedMotion = useReducedMotion();
 
   const software = useMemo(() => getGallery(), []);
   const categories = useMemo(() => getCategories(software), [software]);
   const platforms = useMemo(() => getPlatforms(software), [software]);
 
   const filteredSoftware = useMemo(() => {
-    const term = searchTerm.toLowerCase();
-
-    return software.filter((item) => {
-      const matchesSearch =
-        item.name.toLowerCase().includes(term) || item.tagline.toLowerCase().includes(term);
-
-      const matchesCategory =
-        selectedCategories.length === 0 || selectedCategories.includes(item.category);
-
-      // An entry matches when it runs on *any* of the selected platforms.
-      const matchesPlatform =
-        selectedPlatforms.length === 0 ||
-        selectedPlatforms.some((platform) => item.platforms.includes(platform));
-
-      return matchesSearch && matchesCategory && matchesPlatform;
-    });
+    return software
+      .map((item) => {
+        const { matches, matchedAppIds } = entryMatchesFilters(item, {
+          searchTerm,
+          categories: selectedCategories,
+          platforms: selectedPlatforms,
+        });
+        return matches ? { item, matchedAppIds } : null;
+      })
+      .filter((row): row is { item: (typeof software)[number]; matchedAppIds: string[] } =>
+        Boolean(row)
+      );
   }, [software, searchTerm, selectedCategories, selectedPlatforms]);
 
   const handleSearchChange = (event: React.ChangeEvent<HTMLInputElement>): void => {
@@ -61,12 +64,17 @@ const GalleryPage: React.FC = () => {
     );
   };
 
+  const filtersActive =
+    Boolean(searchTerm.trim()) ||
+    selectedCategories.length > 0 ||
+    selectedPlatforms.length > 0;
+
   return (
     <Container maxWidth="lg">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
+        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        transition={appleSpring.default}
       >
         <Typography
           variant="h2"
@@ -84,15 +92,15 @@ const GalleryPage: React.FC = () => {
 
       <Typography variant="body1" color="text.secondary" sx={{ mb: 4 }}>
         Software I actually use and think is really good — with its upstream project, the
-        platforms it runs on and whether it is free. Head to the official site for the
-        feature list.
+        platforms it runs on and whether it is free. Suites expand to show individual apps.
+        Head to the official site for the feature list.
       </Typography>
 
       <Box sx={{ mb: 4 }}>
         <TextField
           fullWidth
           variant="outlined"
-          placeholder="Search software..."
+          placeholder="Search software and suite apps..."
           value={searchTerm}
           onChange={handleSearchChange}
           slotProps={{
@@ -149,9 +157,17 @@ const GalleryPage: React.FC = () => {
 
       {filteredSoftware.length > 0 ? (
         <Grid container spacing={3}>
-          {filteredSoftware.map((item, index) => (
-            <Grid size={{ xs: 12, md: 6 }} key={item.id}>
-              <SoftwareCard software={item} delay={index} />
+          {filteredSoftware.map(({ item, matchedAppIds }, index) => (
+            <Grid
+              size={{ xs: 12, md: item.apps?.length ? 12 : 6 }}
+              key={item.id}
+            >
+              <SoftwareCard
+                software={item}
+                delay={index}
+                forceExpand={filtersActive && matchedAppIds.length > 0}
+                matchedAppIds={matchedAppIds}
+              />
             </Grid>
           ))}
         </Grid>
@@ -162,7 +178,7 @@ const GalleryPage: React.FC = () => {
               No software found
             </Typography>
             <Typography variant="body1">
-              {searchTerm || selectedCategories.length > 0 || selectedPlatforms.length > 0
+              {filtersActive
                 ? 'Try adjusting your search or filters.'
                 : 'Add entries to src/content/gallery/index.ts to see them here.'}
             </Typography>
