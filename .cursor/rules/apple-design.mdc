@@ -1,0 +1,24 @@
+---
+description: Always apply Apple Design skill constraints for UI and interaction work on this site.
+alwaysApply: true
+---
+
+# Apple Design (project constraint)
+
+All agents working in this repository must follow `.agents/skills/apple-design/SKILL.md`
+(also mirrored under `.claude/skills/apple-design/` and `.cursor/skills/apple-design/`).
+
+Source: https://www.ui-skills.com/skills/emilkowalski/apple-design
+
+When this skill loads as a project constraint (not as an explicit “invoke apple-design” chat):
+
+- Skip the skill’s empty “Initial Response” greeting.
+- Apply its principles immediately to any UI, motion, gallery, layout, or interaction change.
+
+Hard requirements for this codebase:
+
+- Prefer springs (`src/utils/motion.ts` → `appleSpring`) over fixed CSS transitions for interactive motion.
+- Respond on pointer-down (`whileTap` / `:active`), keep feedback continuous during gestures.
+- Honor `prefers-reduced-motion` (and existing reduced-transparency CSS).
+- Typography: tighten tracking on large headings; keep body near `0`.
+- Restraint: purpose over decoration; every animation must earn its place.

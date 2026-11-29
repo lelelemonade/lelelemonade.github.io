@@ -77,8 +77,20 @@ Both mount the same **`App`** and router tree; only bootstrap and SW behavior di
 
 - Push to **`main`** triggers GitHub Actions: build, `touch dist/.nojekyll`, deploy **`dist/`** to **`gh-pages`** via `JamesIves/github-pages-deploy-action@v4`.
 
+## Agent skills (required)
+
+| Skill | Path | When |
+|-------|------|------|
+| **Apple Design** | [`.agents/skills/apple-design/SKILL.md`](./.agents/skills/apple-design/SKILL.md) | **Always** for UI, motion, layout, gallery, and interaction work. Also mirrored under `.claude/skills/` and `.cursor/skills/`; Cursor rule [`.cursor/rules/apple-design.mdc`](./.cursor/rules/apple-design.mdc) sets `alwaysApply: true`. Upstream: https://www.ui-skills.com/skills/emilkowalski/apple-design |
+| Gallery add | [`.claude/skills/gallery-add/SKILL.md`](./.claude/skills/gallery-add/SKILL.md) | Adding or refreshing recommended software |
+| React performance | [`.agents/skills/vercel-react-best-practices/`](./.agents/skills/vercel-react-best-practices/) | Writing/reviewing React performance-sensitive code |
+
+Use `src/utils/motion.ts` (`appleSpring`, `pressScale`) instead of inventing new transition constants.
+
 ## Conventions for changes
 
 - Match existing **MUI + Framer** patterns and component structure in nearby files.
+- Follow the **Apple Design** skill: springs over fixed-duration transitions for interactive motion, pointer-down feedback, reduced-motion, typography tracking by size, restraint.
+- Gallery suites nest sub-apps under `apps` in `src/content/gallery/index.ts` — prefer that over flattening sibling cards for a product family.
 - Prefer **focused diffs**; avoid unrelated refactors or new docs unless requested.
 - After substantive UI or route changes, run **`pnpm build`** locally to catch TypeScript/Vite errors.
