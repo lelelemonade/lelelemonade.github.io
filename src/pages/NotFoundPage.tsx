@@ -2,9 +2,12 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Box, Typography, Button, Container } from '@mui/material';
 import { Home as HomeIcon } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 
 const NotFoundPage: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <Container maxWidth="md">
       <Box
@@ -14,61 +17,51 @@ const NotFoundPage: React.FC = () => {
           alignItems: 'center',
           justifyContent: 'center',
           textAlign: 'center',
-          py: 8,
+          py: 10,
         }}
       >
         <motion.div
-          initial={{ opacity: 0, scale: 0.5 }}
-          animate={{ opacity: 1, scale: 1 }}
-          transition={{ duration: 0.5 }}
+          initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scale: 0.96 }}
+          animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, scale: 1 }}
+          transition={appleSpring.gentle}
         >
           <Typography
             variant="h1"
             component="h1"
             sx={{
-              fontSize: { xs: '6rem', md: '10rem' },
+              fontSize: { xs: '5rem', md: '8rem' },
               fontWeight: 700,
-              background: 'linear-gradient(45deg, #FE6B8B 30%, #FF8E53 90%)',
-              WebkitBackgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              mb: 2,
+              letterSpacing: '-0.04em',
+              color: 'text.primary',
+              mb: 1,
+              lineHeight: 1,
             }}
           >
             404
           </Typography>
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.2 }}
-        >
+        <motion.div {...(prefersReducedMotion ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : fadeUp(0.08))}>
           <Typography
             variant="h4"
             component="h2"
             gutterBottom
-            sx={{ mb: 3, fontWeight: 600 }}
+            sx={{ mb: 2, fontWeight: 600, letterSpacing: '-0.02em' }}
           >
             Page Not Found
           </Typography>
         </motion.div>
 
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.3 }}
-        >
-          <Typography variant="body1" component="p" sx={{ mb: 4, maxWidth: '600px' }}>
+        <motion.div {...(prefersReducedMotion ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : fadeUp(0.12))}>
+          <Typography variant="body1" color="text.secondary" component="p" sx={{ mb: 4, maxWidth: 420 }}>
             The page you are looking for might have been removed, had its name changed,
             or is temporarily unavailable.
           </Typography>
         </motion.div>
 
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5, delay: 0.4 }}
-          whileHover={{ scale: 1.05 }}
+          {...(prefersReducedMotion ? { initial: { opacity: 0 }, animate: { opacity: 1 } } : fadeUp(0.16))}
+          {...pressScale}
         >
           <Button
             component={Link}
@@ -76,7 +69,6 @@ const NotFoundPage: React.FC = () => {
             variant="contained"
             size="large"
             startIcon={<HomeIcon />}
-            sx={{ mt: 2 }}
           >
             Back to Home
           </Button>

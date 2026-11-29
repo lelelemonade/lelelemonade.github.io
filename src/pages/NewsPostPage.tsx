@@ -118,11 +118,13 @@ const NewsPostPage: React.FC = () => {
         </Box>
 
         <Paper 
-          elevation={3} 
+          elevation={0} 
           sx={{ 
             p: { xs: 3, md: 5 }, 
-            borderRadius: 2,
-            mb: 4
+            borderRadius: 4,
+            mb: 4,
+            border: 1,
+            borderColor: 'divider',
           }}
         >
           <Typography 
@@ -131,18 +133,8 @@ const NewsPostPage: React.FC = () => {
             gutterBottom
             sx={{ 
               mb: 3,
-              position: 'relative',
-              display: 'inline-block',
-              '&:after': {
-                content: '""',
-                position: 'absolute',
-                width: '100%',
-                height: '4px',
-                bottom: '-8px',
-                left: 0,
-                backgroundColor: 'primary.main',
-                borderRadius: '2px'
-              }
+              fontWeight: 700,
+              letterSpacing: '-0.022em',
             }}
           >
             {post.title}

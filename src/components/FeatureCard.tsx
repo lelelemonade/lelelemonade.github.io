@@ -1,6 +1,7 @@
 import React from 'react';
 import { Paper, Typography, Box } from '@mui/material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { appleSpring } from '../utils/motion';
 
 interface FeatureCardProps {
   icon: React.ReactNode;
@@ -10,36 +11,28 @@ interface FeatureCardProps {
 }
 
 const FeatureCard: React.FC<FeatureCardProps> = ({ icon, title, description, delay = 0 }) => {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 20 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay }}
-      whileHover={{ 
-        y: -5,
-        boxShadow: '0 10px 20px rgba(0,0,0,0.2)',
-        transition: { duration: 0.2 }
-      }}
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+      animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={{ ...appleSpring.default, delay }}
+      whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
     >
       <Paper
-        elevation={2}
+        elevation={0}
         sx={{
           p: 3,
           height: '100%',
           display: 'flex',
           flexDirection: 'column',
-          borderRadius: 2,
+          borderRadius: 3,
           overflow: 'hidden',
-          position: 'relative',
-          '&::before': {
-            content: '""',
-            position: 'absolute',
-            top: 0,
-            left: 0,
-            width: '4px',
-            height: '100%',
-            backgroundColor: 'primary.main',
-          }
+          border: 1,
+          borderColor: 'divider',
+          backgroundColor: 'background.paper',
         }}
       >
         <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
@@ -49,12 +42,12 @@ const FeatureCard: React.FC<FeatureCardProps> = ({ icon, title, description, del
               color: 'primary.main',
               display: 'flex',
               alignItems: 'center',
-              justifyContent: 'center'
+              justifyContent: 'center',
             }}
           >
             {icon}
           </Box>
-          <Typography variant="h6" component="h3" sx={{ fontWeight: 500 }}>
+          <Typography variant="h6" component="h3" sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}>
             {title}
           </Typography>
         </Box>

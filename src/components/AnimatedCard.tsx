@@ -1,8 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
 import { Card, CardContent, CardMedia, Typography, Box, Chip } from '@mui/material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { CalendarToday as CalendarIcon } from '@mui/icons-material';
+import { appleSpring } from '../utils/motion';
 
 interface AnimatedCardProps {
   title: string;
@@ -26,12 +27,15 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
   delay = 0,
   titleComponent = 'h3',
 }) => {
+  const prefersReducedMotion = useReducedMotion();
+
   return (
     <motion.div
-      initial={{ opacity: 0, y: 50 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: delay * 0.1 }}
-      whileHover={{ scale: 1.03 }}
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
+      animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={{ ...appleSpring.default, delay: delay * 0.06 }}
+      whileHover={prefersReducedMotion ? undefined : { y: -4 }}
+      whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
       style={{ height: '100%' }}
     >
       <Card 
@@ -54,9 +58,9 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
             alt={title}
             sx={{
               objectFit: 'cover',
-              transition: 'transform 0.5s ease',
+              transition: 'transform 0.4s cubic-bezier(0.25, 0.1, 0.25, 1)',
               '&:hover': {
-                transform: 'scale(1.05)',
+                transform: 'scale(1.03)',
               },
             }}
           />
@@ -68,6 +72,7 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
             gutterBottom
             sx={{
               fontWeight: 600,
+              letterSpacing: '-0.016em',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
               display: '-webkit-box',
@@ -79,7 +84,7 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
           </Typography>
           
           <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, color: 'text.secondary' }}>
-            <CalendarIcon fontSize="small" sx={{ mr: 1 }} />
+            <CalendarIcon fontSize="small" sx={{ mr: 1, opacity: 0.7 }} />
             <Typography variant="body2">
               {date}
             </Typography>

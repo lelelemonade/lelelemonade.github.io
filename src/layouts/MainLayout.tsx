@@ -29,8 +29,9 @@ import {
   LightMode as LightModeIcon,
   KeyboardArrowUp as KeyboardArrowUpIcon
 } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from '../hooks/useTheme';
+import { pageTransition } from '../utils/motion';
 
 interface NavItem {
   name: string;
@@ -39,11 +40,11 @@ interface NavItem {
 }
 
 const navItems: NavItem[] = [
-  { name: 'Home', path: '/', icon: <HomeIcon /> },
-  { name: 'Blog', path: '/blog', icon: <ArticleIcon /> },
-  { name: 'News', path: '/news', icon: <NewsIcon /> },
-  { name: 'Stickers', path: '/stickers', icon: <StickerIcon /> },
-  { name: 'Gallery', path: '/gallery', icon: <GalleryIcon /> },
+  { name: 'Home', path: '/', icon: <HomeIcon fontSize="small" /> },
+  { name: 'Blog', path: '/blog', icon: <ArticleIcon fontSize="small" /> },
+  { name: 'News', path: '/news', icon: <NewsIcon fontSize="small" /> },
+  { name: 'Stickers', path: '/stickers', icon: <StickerIcon fontSize="small" /> },
+  { name: 'Gallery', path: '/gallery', icon: <GalleryIcon fontSize="small" /> },
 ];
 
 const MainLayout: React.FC = () => {
@@ -52,23 +53,19 @@ const MainLayout: React.FC = () => {
   const [scrolled, setScrolled] = useState<boolean>(false);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const location = useLocation();
+  const prefersReducedMotion = useReducedMotion();
 
-  // Handle scroll events
   useEffect(() => {
     const handleScroll = (): void => {
-      const isScrolled = window.scrollY > 50;
-      if (isScrolled !== scrolled) {
-        setScrolled(isScrolled);
-      }
-      
+      setScrolled(window.scrollY > 8);
       setShowScrollTop(window.scrollY > 300);
     };
 
-    window.addEventListener('scroll', handleScroll);
+    window.addEventListener('scroll', handleScroll, { passive: true });
     return () => {
       window.removeEventListener('scroll', handleScroll);
     };
-  }, [scrolled]);
+  }, []);
 
   const handleDrawerToggle = (): void => {
     setMobileOpen(!mobileOpen);
@@ -77,38 +74,55 @@ const MainLayout: React.FC = () => {
   const scrollToTop = (): void => {
     window.scrollTo({
       top: 0,
-      behavior: 'smooth'
+      behavior: prefersReducedMotion ? 'auto' : 'smooth'
     });
   };
 
   const drawer = (
-    <Box onClick={handleDrawerToggle} sx={{ textAlign: 'center' }}>
-      <Typography variant="h6" component="p" sx={{ my: 2 }}>
+    <Box onClick={handleDrawerToggle} sx={{ textAlign: 'left', pt: 1 }}>
+      <Typography
+        variant="h6"
+        component="p"
+        sx={{
+          px: 2.5,
+          py: 2,
+          fontWeight: 700,
+          letterSpacing: '-0.02em',
+        }}
+      >
         ZhongLi Shen
       </Typography>
-      <List>
+      <List sx={{ px: 1 }}>
         {navItems.map((item) => (
-            <ListItem disablePadding key={item.name}>
+            <ListItem disablePadding key={item.name} sx={{ mb: 0.5 }}>
                 <ListItemButton
                     component={Link}
                     to={item.path}
                     selected={location.pathname === item.path}
                     sx={{
                         color: 'text.primary',
+                        borderRadius: 2.5,
+                        mx: 0.5,
                         '&.Mui-selected': {
                             backgroundColor: 'action.selected',
                             color: 'primary.main',
+                            fontWeight: 600,
                         }
                     }}
                 >
-                    <Box sx={{ mr: 1 }}>{item.icon}</Box>
-                    <ListItemText primary={item.name} />
+                    <Box sx={{ mr: 1.5, display: 'flex', opacity: 0.7 }}>{item.icon}</Box>
+                    <ListItemText
+                      primary={item.name}
+                      primaryTypographyProps={{ fontWeight: location.pathname === item.path ? 600 : 500 }}
+                    />
                 </ListItemButton>
             </ListItem>
         ))}
       </List>
     </Box>
   );
+
+  const isDark = mode === 'dark';
 
   return (
     <ThemeProvider theme={theme as Theme}>
@@ -117,21 +131,32 @@ const MainLayout: React.FC = () => {
         <AppBar 
           position="sticky" 
           sx={{
-            backgroundColor: scrolled ? 'background.paper' : (mode === 'light' ? 'rgba(255, 255, 255, 0.8)' : 'transparent'),
-            boxShadow: scrolled ? 1 : 0,
-            transition: 'all 0.3s ease',
-            backdropFilter: scrolled ? 'blur(10px)' : 'none',
-            color: mode === 'light' ? 'text.primary' : 'inherit',
+            backgroundColor: scrolled
+              ? (isDark ? 'rgba(28, 28, 30, 0.72)' : 'rgba(255, 255, 255, 0.72)')
+              : (isDark ? 'rgba(0, 0, 0, 0.4)' : 'rgba(245, 245, 247, 0.65)'),
+            boxShadow: 'none',
+            backdropFilter: 'blur(20px) saturate(180%)',
+            WebkitBackdropFilter: 'blur(20px) saturate(180%)',
+            borderBottom: scrolled
+              ? `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`
+              : '1px solid transparent',
+            transition: 'background-color 0.3s ease, border-color 0.3s ease',
+            color: 'text.primary',
+            '@media (prefers-reduced-transparency: reduce)': {
+              backdropFilter: 'none',
+              WebkitBackdropFilter: 'none',
+              backgroundColor: isDark ? '#1c1c1e' : '#ffffff',
+            },
           }}
-          elevation={scrolled ? 4 : 0}
+          elevation={0}
         >
-          <Toolbar>
+          <Toolbar sx={{ minHeight: { xs: 56, md: 64 } }}>
             <IconButton
               color="inherit"
               aria-label="open drawer"
               edge="start"
               onClick={handleDrawerToggle}
-              sx={{ mr: 2, display: { md: 'none' } }}
+              sx={{ mr: 1, display: { md: 'none' } }}
             >
               <MenuIcon />
             </IconButton>
@@ -142,63 +167,64 @@ const MainLayout: React.FC = () => {
               sx={{
                 flexGrow: 1,
                 fontWeight: 700,
-                letterSpacing: '.1rem',
-                color: mode === 'light' ? 'text.primary' : 'inherit',
+                letterSpacing: '-0.02em',
+                color: 'text.primary',
                 textDecoration: 'none',
                 display: 'flex',
                 alignItems: 'center',
+                fontSize: { xs: '1.05rem', md: '1.15rem' },
               }}
             >
-              <Box 
-                sx={{ 
-                  display: 'flex', 
-                  alignItems: 'center',
-                  height: '24px' // Match the icon height
-                }}
-              >
-                <motion.div
-                  whileHover={{ rotate: 360 }}
-                  transition={{ duration: 0.5 }}
-                  style={{ display: 'flex', alignItems: 'center' }}
-                >
-                  <HomeIcon sx={{ mr: 1 }} />
-                </motion.div>
-              </Box>
               ZhongLi Shen
             </Typography>
             
-            <Box sx={{ display: { xs: 'none', md: 'flex' } }}>
-              {navItems.map((item) => (
-                <Button
-                  key={item.name}
-                  component={Link}
-                  to={item.path}
-                  sx={{ 
-                    color: mode === 'light' ? 'text.primary' : 'inherit',
-                    mx: 1,
-                    position: 'relative',
-                    '&::after': {
-                      content: '""',
-                      position: 'absolute',
-                      width: location.pathname === item.path ? '100%' : '0%',
-                      height: '2px',
-                      bottom: 0,
-                      left: 0,
-                      backgroundColor: 'primary.main',
-                      transition: 'width 0.3s ease'
-                    },
-                    '&:hover::after': {
-                      width: '100%'
-                    }
-                  }}
-                  startIcon={item.icon}
-                >
-                  {item.name}
-                </Button>
-              ))}
+            <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.25 }}>
+              {navItems.map((item) => {
+                const active = location.pathname === item.path;
+                return (
+                  <Button
+                    key={item.name}
+                    component={Link}
+                    to={item.path}
+                    sx={{ 
+                      color: active ? 'primary.main' : 'text.primary',
+                      px: 1.75,
+                      minWidth: 0,
+                      fontWeight: active ? 600 : 500,
+                      opacity: active ? 1 : 0.72,
+                      position: 'relative',
+                      '&:hover': {
+                        opacity: 1,
+                        backgroundColor: 'transparent',
+                      },
+                      '&::after': {
+                        content: '""',
+                        position: 'absolute',
+                        width: active ? '40%' : '0%',
+                        height: '2px',
+                        bottom: 6,
+                        left: '30%',
+                        borderRadius: 1,
+                        backgroundColor: 'primary.main',
+                        transition: 'width 0.3s cubic-bezier(0.25, 0.1, 0.25, 1)',
+                      },
+                      '&:hover::after': {
+                        width: '40%',
+                      }
+                    }}
+                  >
+                    {item.name}
+                  </Button>
+                );
+              })}
             </Box>
-            <IconButton color={mode === 'light' ? 'primary' : 'inherit'} onClick={toggleTheme} sx={{ ml: 1 }}>
-              {mode === 'dark' ? <LightModeIcon /> : <DarkModeIcon />}
+            <IconButton
+              color="inherit"
+              onClick={toggleTheme}
+              aria-label={mode === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+              sx={{ ml: 0.5, opacity: 0.7, '&:hover': { opacity: 1 } }}
+            >
+              {mode === 'dark' ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
             </IconButton>
           </Toolbar>
         </AppBar>
@@ -208,11 +234,22 @@ const MainLayout: React.FC = () => {
             open={mobileOpen}
             onClose={handleDrawerToggle}
             ModalProps={{
-              keepMounted: true, // Better open performance on mobile.
+              keepMounted: true,
             }}
             sx={{
               display: { xs: 'block', md: 'none' },
-              '& .MuiDrawer-paper': { boxSizing: 'border-box', width: 240 },
+              '& .MuiDrawer-paper': {
+                boxSizing: 'border-box',
+                width: 280,
+                backgroundColor: isDark ? 'rgba(28, 28, 30, 0.92)' : 'rgba(255, 255, 255, 0.92)',
+                backdropFilter: 'blur(24px) saturate(180%)',
+                WebkitBackdropFilter: 'blur(24px) saturate(180%)',
+                '@media (prefers-reduced-transparency: reduce)': {
+                  backdropFilter: 'none',
+                  WebkitBackdropFilter: 'none',
+                  backgroundColor: isDark ? '#1c1c1e' : '#ffffff',
+                },
+              },
             }}
           >
             {drawer}
@@ -222,17 +259,17 @@ const MainLayout: React.FC = () => {
           component="main" 
           sx={{ 
             flexGrow: 1,
-            py: 3,
+            py: { xs: 3, md: 5 },
             px: { xs: 2, md: 4 },
-            transition: 'padding 0.3s ease'
           }}
         >
           <Container maxWidth="lg">
             <motion.div
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: -20 }}
-              transition={{ duration: 0.5 }}
+              key={location.pathname}
+              initial={prefersReducedMotion ? { opacity: 0 } : pageTransition.initial}
+              animate={prefersReducedMotion ? { opacity: 1 } : pageTransition.animate}
+              exit={prefersReducedMotion ? { opacity: 0 } : pageTransition.exit}
+              transition={prefersReducedMotion ? { duration: 0.2 } : pageTransition.transition}
             >
               <Outlet />
             </motion.div>
@@ -241,16 +278,21 @@ const MainLayout: React.FC = () => {
         <Box
           component="footer"
           sx={{
-            py: 3,
+            py: 4,
             px: 2,
             mt: 'auto',
-            backgroundColor: 'background.paper',
+            backgroundColor: 'transparent',
             borderTop: 1,
             borderColor: 'divider',
           }}
         >
           <Container maxWidth="lg">
-            <Typography variant="body2" color="text.secondary" align="center">
+            <Typography
+              variant="body2"
+              color="text.secondary"
+              align="center"
+              sx={{ letterSpacing: '-0.01em' }}
+            >
               © {new Date().getFullYear()} ZhongLi Shen. All rights reserved.
             </Typography>
           </Container>
@@ -260,16 +302,20 @@ const MainLayout: React.FC = () => {
             role="presentation"
             sx={{
               position: 'fixed',
-              bottom: 16,
-              right: 16,
+              bottom: 24,
+              right: 24,
               zIndex: 1000,
             }}
           >
             <Fab
               color="primary"
-              size="small"
+              size="medium"
               aria-label="scroll back to top"
               onClick={scrollToTop}
+              sx={{
+                width: 44,
+                height: 44,
+              }}
             >
               <KeyboardArrowUpIcon />
             </Fab>

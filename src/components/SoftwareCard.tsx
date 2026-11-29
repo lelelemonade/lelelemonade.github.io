@@ -14,10 +14,11 @@ import {
   Language as WebIcon,
   OpenInNew as OpenInNewIcon,
 } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { CATEGORIES, PLATFORMS, PRICING, PricingId } from '../content/gallery/types';
 import { GallerySoftware } from '../utils/galleryLoader';
 import { platformIcons } from './platformIcons';
+import { appleSpring } from '../utils/motion';
 
 // Deliberately not blue: the category chip already owns `primary`, and two blue
 // chips side by side read as one control.
@@ -40,12 +41,14 @@ interface SoftwareCardProps {
 
 const SoftwareCard: React.FC<SoftwareCardProps> = ({ software, delay = 0 }) => {
   const isGitHub = software.upstream.includes('github.com');
+  const prefersReducedMotion = useReducedMotion();
 
   return (
     <motion.div
-      initial={{ opacity: 0, y: 30 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.5, delay: delay * 0.1 }}
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+      animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+      transition={{ ...appleSpring.default, delay: delay * 0.05 }}
+      whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
       style={{ height: '100%' }}
     >
       <Card sx={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
