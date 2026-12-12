@@ -53,7 +53,7 @@ Both mount the same **`App`** and router tree; only bootstrap and SW behavior di
 | `src/context/AnalyticsContext.tsx` | Analytics wiring |
 | `src/index.css`, `src/App.css` | Global / app styles |
 | `src/utils/markdownLoader.ts` | Blog/news: `import.meta.glob` over markdown, YAML frontmatter |
-| `src/utils/s3Service.ts` | S3 list/upload for stickers (temporary creds from HTTP API) |
+| `src/utils/s3Service.ts` | R2 list/upload for stickers (temporary creds from Cloudflare Worker) |
 | `src/utils/stickerLoader.ts` | Sticker loading helpers |
 | `src/utils/galleryLoader.ts` | Gallery: resolves the static software catalog + bundled logo URLs |
 | `src/content/gallery/` | Recommended-software catalog (`index.ts`), vocabularies (`types.ts`), `logos/` — see its `README.md` |
@@ -67,11 +67,11 @@ Both mount the same **`App`** and router tree; only bootstrap and SW behavior di
 - **Frontmatter** at the top (`---` … `---`) is parsed in `markdownLoader.ts`; fields like `title`, `date`, `excerpt` are expected.
 - Post **slug** in the URL is the **file name without `.md`**.
 
-## Stickers and AWS
+## Stickers and Cloudflare R2
 
-- `src/utils/s3Service.ts` defines bucket name, key prefix, region, and a **public credentials endpoint** (POST). Upload/list flows depend on that API returning short-lived keys.
-- Do **not** commit AWS secrets into the repo; the app is designed around **fetched temporary credentials**, not env files checked into git.
-- When changing S3 or API behavior, keep error handling and caching behavior in `s3Service.ts` consistent with existing patterns.
+- `src/utils/s3Service.ts` defines R2 bucket name, key prefix, S3-compatible endpoint, and a **public credentials endpoint** (POST to `api.zhongli.dev`). Upload/list flows depend on that API returning short-lived R2 keys.
+- Do **not** commit storage secrets into the repo; the app is designed around **fetched temporary credentials**, not env files checked into git.
+- When changing R2 or API behavior, keep error handling and caching behavior in `s3Service.ts` consistent with existing patterns.
 
 ## Deployment
 
