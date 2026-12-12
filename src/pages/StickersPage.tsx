@@ -17,6 +17,7 @@ import { Search as SearchIcon, CloudUpload } from '@mui/icons-material';
 import { motion } from 'framer-motion';
 import StickerCard from '../components/StickerCard';
 import UploadDialog from '../components/UploadDialog';
+import { tryPasskeyAdminLogin } from '../utils/authService';
 import { listS3Stickers, uploadStickerToS3, S3Sticker } from '../utils/s3Service';
 
 const StickersPage: React.FC = () => {
@@ -27,6 +28,7 @@ const StickersPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [nextToken, setNextToken] = useState<string | undefined>();
   const [hasMore, setHasMore] = useState<boolean>(true);
+  const [canWrite, setCanWrite] = useState<boolean>(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
   
@@ -35,6 +37,20 @@ const StickersPage: React.FC = () => {
   // Load initial stickers
   useEffect(() => {
     loadStickers();
+  }, []);
+
+  // Quiet passkey probe — no login UI; upload FAB only after success.
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const session = await tryPasskeyAdminLogin();
+      if (!cancelled) {
+        setCanWrite(!!session);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Filter stickers based on search term
@@ -138,7 +154,7 @@ const StickersPage: React.FC = () => {
           Stickers
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mb: 4, maxWidth: 480 }}>
-          Browse and upload stickers.
+          {canWrite ? 'Browse and upload stickers.' : 'Browse stickers.'}
         </Typography>
       </motion.div>
 
@@ -193,32 +209,38 @@ const StickersPage: React.FC = () => {
               No stickers found
             </Typography>
             <Typography variant="body1">
-              {searchTerm 
-                ? "Try adjusting your search term."
-                : "Upload some stickers to get started!"}
+              {searchTerm
+                ? 'Try adjusting your search term.'
+                : canWrite
+                  ? 'Upload some stickers to get started!'
+                  : 'No stickers yet.'}
             </Typography>
           </CardContent>
         </Card>
       )}
 
-      <Fab
-        color="primary"
-        aria-label="upload"
-        sx={{
-          position: 'fixed',
-          top: 80,
-          right: 65,
-        }}
-        onClick={() => setUploadDialogOpen(true)}
-      >
-        <CloudUpload />
-      </Fab>
+      {canWrite ? (
+        <Fab
+          color="primary"
+          aria-label="upload"
+          sx={{
+            position: 'fixed',
+            top: 80,
+            right: 65,
+          }}
+          onClick={() => setUploadDialogOpen(true)}
+        >
+          <CloudUpload />
+        </Fab>
+      ) : null}
 
-      <UploadDialog
-        open={uploadDialogOpen}
-        onClose={() => setUploadDialogOpen(false)}
-        onUpload={handleUpload}
-      />
+      {canWrite ? (
+        <UploadDialog
+          open={uploadDialogOpen}
+          onClose={() => setUploadDialogOpen(false)}
+          onUpload={handleUpload}
+        />
+      ) : null}
 
       <Snackbar
         open={!!notification}
