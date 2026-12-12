@@ -17,9 +17,11 @@ export interface S3Sticker {
   size?: number;
 }
 
-const BUCKET_NAME = 'storage-zhongli-dev';
+const BUCKET_NAME = 'storage-zhongli';
 const STICKERS_PREFIX = 'stickers/';
-const CREDENTIALS_API = 'https://jrs3q5jxq5.execute-api.eu-north-1.amazonaws.com/Prod/api-zhongli';
+const CREDENTIALS_API = 'https://api.zhongli.dev/api-zhongli';
+const R2_ACCOUNT_ID = 'b1bd54a1a5b1d7fdf30c81b985f46be6';
+const R2_ENDPOINT = `https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com`;
 
 let s3Client: S3Client | null = null;
 let credentialsCache: S3Credentials | null = null;
@@ -43,13 +45,15 @@ async function getS3Client(): Promise<S3Client> {
     const credentials = await getS3Credentials();
     
     s3Client = new S3Client({
-      region: 'eu-north-1',
+      region: 'auto',
+      endpoint: R2_ENDPOINT,
+      forcePathStyle: true,
       credentials: {
         accessKeyId: credentials.access_key_id,
         secretAccessKey: credentials.secret_access_key,
         sessionToken: credentials.session_token,
       },
-      requestChecksumCalculation: "WHEN_REQUIRED",
+      requestChecksumCalculation: 'WHEN_REQUIRED',
     });
   }
 
