@@ -84,6 +84,65 @@ function kindLabel(kind: string): string {
   }
 }
 
+async function applyProposal(
+  current: WordDetail,
+  proposal: AuditProposal,
+  draftRaw: string,
+): Promise<WordDetail> {
+  const draft = draftRaw.trim();
+
+  if (proposal.kind === 'lemma') {
+    if (!draft) throw new Error('Lemma cannot be empty');
+    return patchWord(current.id, { lemma: draft });
+  }
+  if (proposal.kind === 'pos') {
+    if (!draft) throw new Error('POS cannot be empty');
+    return patchWord(current.id, { pos: draft });
+  }
+  if (proposal.kind === 'explanations_zh') {
+    const explanations_zh = draft
+      .split('/')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    return patchWord(current.id, { explanations_zh });
+  }
+  if (proposal.kind === 'frequency_rank') {
+    const n = Number(draft);
+    if (!Number.isFinite(n)) throw new Error('Frequency rank must be a number');
+    return patchWord(current.id, { frequency_rank: Math.round(n) });
+  }
+  if (proposal.kind.startsWith('metadata.')) {
+    const key = proposal.kind.slice('metadata.'.length);
+    const metadata = { ...(current.metadata ?? {}), [key]: draft };
+    return patchWord(current.id, { metadata });
+  }
+  if (proposal.kind === 'link.en' || proposal.kind === 'link.ja') {
+    const language = proposal.kind === 'link.ja' ? 'ja' : 'en';
+    const original = (proposal.proposed ?? {}) as AuditLinkProposed;
+    let lemma = draft;
+    let explanations_zh = original.explanations_zh ?? [];
+    if (draft.includes('|')) {
+      const [left, right] = draft.split('|');
+      lemma = (left ?? '').trim();
+      explanations_zh = (right ?? '')
+        .split('/')
+        .map((s) => s.trim())
+        .filter(Boolean);
+    }
+    if (!lemma) throw new Error('Link lemma cannot be empty');
+    await createWord({
+      language,
+      lemma,
+      pos: original.pos ?? current.pos,
+      explanations_zh,
+      link_to: [current.id],
+    });
+    return fetchWord(current.id);
+  }
+
+  throw new Error(`Unsupported proposal kind: ${proposal.kind}`);
+}
+
 type Props = {
   word: WordDetail;
   onWordUpdated: (word: WordDetail) => void;
@@ -155,65 +214,23 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
     }
   };
 
-  const skipProposal = (id: string) => {
-    setProposals((prev) => prev.filter((p) => p.id !== id));
-  };
-
-  const approveProposal = async (proposal: AuditProposal) => {
-    setBusyId(proposal.id);
+  const approveAll = async () => {
+    if (proposals.length === 0) return;
+    setBusyId('approve');
     setError(null);
-    const draft = (drafts[proposal.id] ?? '').trim();
+    let updated = word;
+    const queue = [...proposals];
     try {
-      let updated = word;
-
-      if (proposal.kind === 'lemma') {
-        if (!draft) throw new Error('Lemma cannot be empty');
-        updated = await patchWord(word.id, { lemma: draft });
-      } else if (proposal.kind === 'pos') {
-        if (!draft) throw new Error('POS cannot be empty');
-        updated = await patchWord(word.id, { pos: draft });
-      } else if (proposal.kind === 'explanations_zh') {
-        const explanations_zh = draft
-          .split('/')
-          .map((s) => s.trim())
-          .filter(Boolean);
-        updated = await patchWord(word.id, { explanations_zh });
-      } else if (proposal.kind === 'frequency_rank') {
-        const n = Number(draft);
-        if (!Number.isFinite(n)) throw new Error('Frequency rank must be a number');
-        updated = await patchWord(word.id, { frequency_rank: Math.round(n) });
-      } else if (proposal.kind.startsWith('metadata.')) {
-        const key = proposal.kind.slice('metadata.'.length);
-        const metadata = { ...(word.metadata ?? {}), [key]: draft };
-        updated = await patchWord(word.id, { metadata });
-      } else if (proposal.kind === 'link.en' || proposal.kind === 'link.ja') {
-        const language = proposal.kind === 'link.ja' ? 'ja' : 'en';
-        const original = (proposal.proposed ?? {}) as AuditLinkProposed;
-        let lemma = draft;
-        let explanations_zh = original.explanations_zh ?? [];
-        if (draft.includes('|')) {
-          const [left, right] = draft.split('|');
-          lemma = (left ?? '').trim();
-          explanations_zh = (right ?? '')
-            .split('/')
-            .map((s) => s.trim())
-            .filter(Boolean);
-        }
-        if (!lemma) throw new Error('Link lemma cannot be empty');
-        await createWord({
-          language,
-          lemma,
-          pos: original.pos ?? word.pos,
-          explanations_zh,
-          link_to: [word.id],
+      for (const proposal of queue) {
+        updated = await applyProposal(updated, proposal, drafts[proposal.id] ?? '');
+        onWordUpdated(updated);
+        setProposals((prev) => prev.filter((p) => p.id !== proposal.id));
+        setDrafts((prev) => {
+          const next = { ...prev };
+          delete next[proposal.id];
+          return next;
         });
-        updated = await fetchWord(word.id);
-      } else {
-        throw new Error(`Unsupported proposal kind: ${proposal.kind}`);
       }
-
-      onWordUpdated(updated);
-      setProposals((prev) => prev.filter((p) => p.id !== proposal.id));
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Approve failed');
     } finally {
@@ -254,20 +271,35 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
             Proposed fixes
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
-            Dictionary + Azure checks. Edit a proposal, then approve or skip.
+            Dictionary + Azure checks. Edit any values you disagree with, then approve all.
           </Typography>
         </Box>
-        <Button
-          component={motion.button}
-          {...(prefersReducedMotion ? {} : pressScale)}
-          variant="outlined"
-          size="small"
-          disabled={busyId !== null || loading}
-          onClick={() => void markFixed()}
-          transition={appleSpring.snappy}
-        >
-          {busyId === 'mark' ? 'Saving…' : 'Mark as fixed'}
-        </Button>
+        <Stack direction="row" spacing={1} flexShrink={0}>
+          {remaining > 0 ? (
+            <Button
+              component={motion.button}
+              {...(prefersReducedMotion ? {} : pressScale)}
+              variant="contained"
+              size="small"
+              disabled={busyId !== null || loading}
+              onClick={() => void approveAll()}
+              transition={appleSpring.snappy}
+            >
+              {busyId === 'approve' ? 'Applying…' : 'Approve'}
+            </Button>
+          ) : null}
+          <Button
+            component={motion.button}
+            {...(prefersReducedMotion ? {} : pressScale)}
+            variant="outlined"
+            size="small"
+            disabled={busyId !== null || loading}
+            onClick={() => void markFixed()}
+            transition={appleSpring.snappy}
+          >
+            {busyId === 'mark' ? 'Saving…' : 'Mark as fixed'}
+          </Button>
+        </Stack>
       </Stack>
 
       {error ? (
@@ -339,30 +371,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
                     ? 'Separate senses with /'
                     : undefined
               }
-              sx={{ mb: 1 }}
             />
-            <Stack direction="row" spacing={1}>
-              <Button
-                component={motion.button}
-                {...(prefersReducedMotion ? {} : pressScale)}
-                variant="contained"
-                size="small"
-                disabled={busyId !== null}
-                onClick={() => void approveProposal(proposal)}
-              >
-                {busyId === proposal.id ? 'Applying…' : 'Approve'}
-              </Button>
-              <Button
-                component={motion.button}
-                {...(prefersReducedMotion ? {} : pressScale)}
-                variant="text"
-                size="small"
-                disabled={busyId !== null}
-                onClick={() => skipProposal(proposal.id)}
-              >
-                Skip
-              </Button>
-            </Stack>
           </Box>
         ))}
       </Stack>
