@@ -143,8 +143,8 @@ const LanguageWordPage: React.FC = () => {
 
       try {
         const senses = [
-          ...extractWikiSenses(result.en_definitions),
-          ...extractWikiSenses(result.definitions),
+          ...extractWikiSenses(result.en_definitions, 'English'),
+          ...extractWikiSenses(result.definitions, word.language),
         ].slice(0, 8);
         const examples = normalizeWikiExamples(result.examples).slice(0, 6);
         const senseTexts = senses.map((s) => stripWikiTags(s.definitionHtml));
@@ -284,8 +284,8 @@ const LanguageWordPage: React.FC = () => {
   const lexiconZh =
     word.language === 'de' ? lexiconFromMetadata(word.metadata) : null;
   const wikiSenses = [
-    ...extractWikiSenses(wiki?.en_definitions),
-    ...extractWikiSenses(wiki?.definitions),
+    ...extractWikiSenses(wiki?.en_definitions, 'English'),
+    ...extractWikiSenses(wiki?.definitions, word.language),
   ].slice(0, 8);
   const wikiExamples = normalizeWikiExamples(wiki?.examples);
 
@@ -531,7 +531,7 @@ const LanguageWordPage: React.FC = () => {
                 <Stack spacing={1.25} sx={{ mt: 0.5 }}>
                   {wikiSenses.map((sense, index) => {
                     const plain = stripWikiTags(sense.definitionHtml);
-                    const senseLang = speechLangFromWiki(sense.language, 'en');
+                    const senseLang = speechLangFromWiki(sense.language, word.language);
                     return (
                     <Box key={`${sense.definitionHtml}-${index}`}>
                       {sense.partOfSpeech || sense.language ? (

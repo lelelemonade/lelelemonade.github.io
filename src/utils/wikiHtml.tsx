@@ -110,7 +110,10 @@ function collectParsedExamples(def: Record<string, unknown>): WikiExample[] {
 }
 
 /** Flatten Wiktionary REST `page/definition` payloads into readable senses. */
-export function extractWikiSenses(definitions: unknown): WikiSense[] {
+export function extractWikiSenses(
+  definitions: unknown,
+  defaultLanguage?: string,
+): WikiSense[] {
   const root = asRecord(definitions);
   if (!root) return [];
 
@@ -122,7 +125,8 @@ export function extractWikiSenses(definitions: unknown): WikiSense[] {
       if (!sec) continue;
       const partOfSpeech =
         typeof sec.partOfSpeech === 'string' ? sec.partOfSpeech : undefined;
-      const language = typeof sec.language === 'string' ? sec.language : undefined;
+      const language =
+        typeof sec.language === 'string' ? sec.language : defaultLanguage;
       const defs = sec.definitions;
       if (!Array.isArray(defs)) continue;
       for (const def of defs) {
