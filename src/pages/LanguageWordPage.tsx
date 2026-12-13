@@ -39,6 +39,11 @@ import {
   WiktionaryResult,
 } from '../utils/languagesApi';
 import { fadeUp } from '../utils/motion';
+import {
+  WikiHtml,
+  extractWikiSenses,
+  normalizeWikiExamples,
+} from '../utils/wikiHtml';
 
 const LanguageWordPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -194,6 +199,11 @@ const LanguageWordPage: React.FC = () => {
   const meta = word.metadata ?? {};
   const enLinks = word.links.filter((l) => l.language === 'en');
   const otherLinks = word.links.filter((l) => l.language !== 'en');
+  const wikiSenses = [
+    ...extractWikiSenses(wiki?.en_definitions),
+    ...extractWikiSenses(wiki?.definitions),
+  ].slice(0, 8);
+  const wikiExamples = normalizeWikiExamples(wiki?.examples);
 
   return (
     <Container maxWidth="sm" sx={{ py: { xs: 3, md: 5 } }}>
@@ -366,18 +376,71 @@ const LanguageWordPage: React.FC = () => {
           <CircularProgress size={22} />
         ) : wiki ? (
           <Box>
-            {wiki.examples.length > 0 ? (
+            {wikiSenses.length > 0 ? (
+              <Box sx={{ mb: 2 }}>
+                <Typography variant="overline" color="text.secondary">
+                  Definitions
+                </Typography>
+                <Stack spacing={1.25} sx={{ mt: 0.5 }}>
+                  {wikiSenses.map((sense, index) => (
+                    <Box key={`${sense.definitionHtml}-${index}`}>
+                      {sense.partOfSpeech || sense.language ? (
+                        <Typography variant="caption" color="text.secondary">
+                          {[sense.language, sense.partOfSpeech].filter(Boolean).join(' · ')}
+                        </Typography>
+                      ) : null}
+                      <WikiHtml
+                        html={sense.definitionHtml}
+                        component="p"
+                        sx={{
+                          m: 0,
+                          typography: 'body2',
+                          color: 'text.primary',
+                          '& a': { color: 'primary.main' },
+                          '& strong': { fontWeight: 700 },
+                          '& em': { fontStyle: 'italic' },
+                        }}
+                      />
+                    </Box>
+                  ))}
+                </Stack>
+              </Box>
+            ) : null}
+
+            {wikiExamples.length > 0 ? (
               <Box sx={{ mb: 2 }}>
                 <Typography variant="overline" color="text.secondary">
                   Examples
                 </Typography>
                 <List dense disablePadding>
-                  {wiki.examples.slice(0, 5).map((ex) => (
+                  {wikiExamples.slice(0, 6).map((ex) => (
                     <ListItemText
-                      key={ex}
-                      primary={ex}
-                      primaryTypographyProps={{ variant: 'body2', color: 'text.secondary' }}
-                      sx={{ my: 0.5 }}
+                      key={ex.text}
+                      primary={
+                        <WikiHtml
+                          html={ex.text}
+                          component="span"
+                          sx={{
+                            typography: 'body2',
+                            color: 'text.secondary',
+                            '& strong': { color: 'text.primary', fontWeight: 700 },
+                          }}
+                        />
+                      }
+                      secondary={
+                        ex.translation ? (
+                          <WikiHtml
+                            html={ex.translation}
+                            component="span"
+                            sx={{
+                              typography: 'caption',
+                              color: 'text.disabled',
+                              '& strong': { fontWeight: 600 },
+                            }}
+                          />
+                        ) : undefined
+                      }
+                      sx={{ my: 0.75, display: 'block' }}
                     />
                   ))}
                 </List>
