@@ -13,6 +13,8 @@ export interface Word {
   learned: boolean;
   explanations_zh: string[];
   metadata: Record<string, unknown>;
+  /** 1 = most common; omitted/null when unknown. */
+  frequency_rank?: number | null;
   created_at: number;
   updated_at: number;
 }
@@ -34,6 +36,7 @@ export interface WordDetail {
   learned: boolean;
   explanations_zh: string[];
   metadata: Record<string, unknown>;
+  frequency_rank?: number | null;
   created_at: number;
   updated_at: number;
   links: LinkedWord[];
