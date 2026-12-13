@@ -4,6 +4,7 @@ import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import { motion, useReducedMotion } from 'framer-motion';
 import { speakLemma } from '../utils/languagesApi';
 import { pressScale } from '../utils/motion';
+import { showSpeechFailure } from '../utils/speechFailure';
 
 interface SpeakButtonProps {
   text: string;
@@ -24,13 +25,19 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const spokeFromPointerRef = useRef(false);
+  const lastSpeakAtRef = useRef(0);
   const trimmed = text.replace(/\//g, '').trim();
   if (!trimmed) return null;
 
   const triggerSpeak = (e: React.SyntheticEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    speakLemma(trimmed, language);
+    const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
+    if (now - lastSpeakAtRef.current < 400) return;
+    lastSpeakAtRef.current = now;
+    void speakLemma(trimmed, language).catch((err: unknown) => {
+      showSpeechFailure(err instanceof Error ? err.message : String(err));
+    });
   };
 
   return (
