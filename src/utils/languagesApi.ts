@@ -258,12 +258,115 @@ export async function translateTexts(params: {
   return parseJson(response);
 }
 
+/** BCP-47 tags used for Web Speech; iOS Safari also needs an explicit matching voice. */
+const SPEECH_LANG: Record<string, string> = {
+  de: 'de-DE',
+  ja: 'ja-JP',
+  en: 'en-US',
+};
+
+let cachedVoices: SpeechSynthesisVoice[] = [];
+let speakSettleTimer: ReturnType<typeof setTimeout> | null = null;
+
+function normalizeVoiceLang(lang: string): string {
+  return lang.replace(/_/g, '-').toLowerCase();
+}
+
+function refreshVoices(): SpeechSynthesisVoice[] {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return cachedVoices;
+  const voices = window.speechSynthesis.getVoices();
+  if (voices.length > 0) cachedVoices = voices;
+  return cachedVoices;
+}
+
+function ensureSpeechVoices(): void {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  refreshVoices();
+  const synth = window.speechSynthesis;
+  if (typeof synth.addEventListener === 'function') {
+    synth.addEventListener('voiceschanged', () => {
+      refreshVoices();
+    });
+  } else {
+    synth.onvoiceschanged = () => {
+      refreshVoices();
+    };
+  }
+  // Safari often returns [] on the first getVoices(); poll briefly so a voice
+  // is ready before the user taps Speak.
+  let attempts = 0;
+  const poll = () => {
+    if (refreshVoices().length > 0 || attempts >= 20) return;
+    attempts += 1;
+    window.setTimeout(poll, 100);
+  };
+  poll();
+}
+
+function pickVoiceForLang(langTag: string): SpeechSynthesisVoice | undefined {
+  const voices = refreshVoices();
+  if (voices.length === 0) return undefined;
+
+  const wanted = normalizeVoiceLang(langTag);
+  const prefix = wanted.slice(0, 2);
+
+  const exact =
+    voices.find((v) => normalizeVoiceLang(v.lang) === wanted) ??
+    voices.find((v) => normalizeVoiceLang(v.lang).startsWith(prefix));
+
+  if (!exact) return undefined;
+
+  // Prefer a local voice when several match the same language.
+  const sameLang = voices.filter((v) =>
+    normalizeVoiceLang(v.lang).startsWith(prefix),
+  );
+  return sameLang.find((v) => v.localService) ?? exact;
+}
+
+function queueUtterance(text: string, langTag: string): void {
+  const synth = window.speechSynthesis;
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = langTag;
+  const voice = pickVoiceForLang(langTag);
+  // iOS Safari ignores lang alone and keeps the English default unless voice is set.
+  if (voice) utterance.voice = voice;
+  synth.speak(utterance);
+}
+
+/**
+ * Pronounce a lemma via the browser Web Speech API.
+ * Hardened for iOS Safari: explicit voice selection, avoid cancel→speak races,
+ * and keep the first speak() synchronous inside the user gesture.
+ */
 export function speakLemma(lemma: string, language: string): void {
   if (typeof window === 'undefined' || !window.speechSynthesis) return;
-  const text = lemma.replace(/\//g, '');
-  const utterance = new SpeechSynthesisUtterance(text);
-  utterance.lang =
-    language === 'de' ? 'de-DE' : language === 'ja' ? 'ja-JP' : language === 'en' ? 'en-US' : 'en-US';
-  window.speechSynthesis.cancel();
-  window.speechSynthesis.speak(utterance);
+  const text = lemma.replace(/\//g, '').trim();
+  if (!text) return;
+
+  const langTag = SPEECH_LANG[language] ?? 'en-US';
+  const synth = window.speechSynthesis;
+
+  if (speakSettleTimer !== null) {
+    clearTimeout(speakSettleTimer);
+    speakSettleTimer = null;
+  }
+
+  const run = () => queueUtterance(text, langTag);
+
+  // cancel() then immediate speak() often drops the next utterance in WebKit.
+  // Only interrupt when something is already queued/playing, then settle briefly.
+  if (synth.speaking || synth.pending) {
+    synth.cancel();
+    speakSettleTimer = setTimeout(() => {
+      speakSettleTimer = null;
+      run();
+    }, 120);
+    return;
+  }
+
+  run();
+}
+
+if (typeof window !== 'undefined') {
+  ensureSpeechVoices();
 }
