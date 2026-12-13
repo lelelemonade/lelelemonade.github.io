@@ -18,12 +18,13 @@ import {
   ToggleButton,
   ToggleButtonGroup,
   LinearProgress,
+  IconButton,
 } from '@mui/material';
-import {
-  Search as SearchIcon,
-  Upload as UploadIcon,
-  Translate as TranslateIcon,
-} from '@mui/icons-material';
+import SearchIcon from '@mui/icons-material/Search';
+import UploadIcon from '@mui/icons-material/Upload';
+import TranslateIcon from '@mui/icons-material/Translate';
+import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
+import CheckCircle from '@mui/icons-material/CheckCircle';
 import { motion, useReducedMotion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import { tryPasskeyAdminLogin } from '../utils/authService';
@@ -32,13 +33,15 @@ import {
   fetchWords,
   LanguageStats,
   Word,
+  patchWord,
 } from '../utils/languagesApi';
-import { appleSpring, fadeUp } from '../utils/motion';
+import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 import {
   rememberLanguagesHighlight,
   takeLanguagesHighlight,
 } from '../utils/languagesListNav';
 import LanguageImportDialog from '../components/LanguageImportDialog';
+import SpeakButton from '../components/SpeakButton';
 import methodMarkdown from '../content/languages/method.md?raw';
 
 type LearnedFilter = 'unlearned' | 'learned' | 'both';
@@ -130,6 +133,7 @@ const LanguagesPage: React.FC = () => {
   const [canWrite, setCanWrite] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
     message: string;
     severity: 'success' | 'error';
@@ -234,6 +238,65 @@ const LanguagesPage: React.FC = () => {
     }
     rememberLanguagesHighlight(wordId);
     void navigate(`/languages/${wordId}`);
+  };
+
+  const toggleLearnedOnList = async (word: Word): Promise<void> => {
+    if (!canWrite || togglingId) return;
+    setTogglingId(word.id);
+    try {
+      const nextLearned = !word.learned;
+      await patchWord(word.id, { learned: nextLearned });
+
+      setWords((prev) => {
+        let next: Word[];
+        if (learnedFilter === 'unlearned' && nextLearned) {
+          next = prev.filter((w) => w.id !== word.id);
+        } else if (learnedFilter === 'learned' && !nextLearned) {
+          next = prev.filter((w) => w.id !== word.id);
+        } else {
+          next = prev.map((w) =>
+            w.id === word.id ? { ...w, learned: nextLearned } : w,
+          );
+        }
+        const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+        if (wordsSnapshot?.key === key) {
+          wordsSnapshot = {
+            key,
+            words: next,
+            stats: wordsSnapshot.stats,
+          };
+        }
+        return next;
+      });
+
+      setStats((prev) => {
+        if (!prev?.languages?.[lang]) return prev;
+        const bucket = prev.languages[lang];
+        const delta = nextLearned ? 1 : -1;
+        const updated = {
+          ...prev,
+          languages: {
+            ...prev.languages,
+            [lang]: {
+              ...bucket,
+              learned: Math.max(0, (bucket.learned ?? 0) + delta),
+            },
+          },
+        };
+        const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+        if (wordsSnapshot?.key === key) {
+          wordsSnapshot = { ...wordsSnapshot, stats: updated };
+        }
+        return updated;
+      });
+    } catch (e) {
+      setNotification({
+        message: e instanceof Error ? e.message : 'Failed to update word',
+        severity: 'error',
+      });
+    } finally {
+      setTogglingId(null);
+    }
   };
 
   const handleTitleClick = async (
@@ -434,6 +497,8 @@ const LanguagesPage: React.FC = () => {
                 borderColor: isHighlighted ? 'primary.main' : 'divider',
                 borderRadius: 2,
                 overflow: 'hidden',
+                display: 'flex',
+                alignItems: 'stretch',
               }}
             >
               <CardActionArea
@@ -443,35 +508,66 @@ const LanguagesPage: React.FC = () => {
                   e.preventDefault();
                   openWord(word.id);
                 }}
+                sx={{ flex: 1, minWidth: 0 }}
               >
                 <CardContent
                   sx={{
                     py: 1.5,
+                    pr: 1,
                     '&:last-child': { pb: 1.5 },
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 1.5,
                   }}
                 >
-                  <Box sx={{ flex: 1, minWidth: 0 }}>
-                    <Typography
-                      variant="subtitle1"
-                      sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}
-                    >
-                      {word.lemma}
-                    </Typography>
-                    <Typography variant="body2" color="text.secondary" noWrap>
-                      {word.explanations_zh.join(' · ') || word.pos}
-                    </Typography>
-                  </Box>
-                  <Stack direction="row" spacing={0.5} alignItems="center">
-                    {word.learned ? (
-                      <Chip size="small" label="Learned" color="success" variant="outlined" />
-                    ) : null}
-                    <Chip size="small" label={word.pos} variant="outlined" />
-                  </Stack>
+                  <Typography
+                    variant="subtitle1"
+                    sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}
+                  >
+                    {word.lemma}
+                  </Typography>
+                  <Typography variant="body2" color="text.secondary" noWrap>
+                    {word.explanations_zh.join(' · ') || word.pos}
+                  </Typography>
                 </CardContent>
               </CardActionArea>
+              <Stack
+                direction="row"
+                spacing={0.25}
+                alignItems="center"
+                sx={{ pr: 1.25, pl: 0.25, flexShrink: 0 }}
+              >
+                <SpeakButton
+                  text={word.lemma}
+                  language={word.language}
+                  label={`Speak ${word.lemma}`}
+                />
+                {canWrite ? (
+                  <IconButton
+                    aria-label={word.learned ? 'Mark as unlearned' : 'Mark as learned'}
+                    size="small"
+                    disabled={togglingId === word.id}
+                    component={motion.button}
+                    {...(prefersReducedMotion ? {} : pressScale)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void toggleLearnedOnList(word);
+                    }}
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      color: word.learned ? 'success.main' : 'action.active',
+                    }}
+                  >
+                    {word.learned ? (
+                      <CheckCircle fontSize="small" />
+                    ) : (
+                      <CheckCircleOutlined fontSize="small" />
+                    )}
+                  </IconButton>
+                ) : word.learned ? (
+                  <Chip size="small" label="Learned" color="success" variant="outlined" />
+                ) : null}
+                <Chip size="small" label={word.pos} variant="outlined" />
+              </Stack>
             </Card>
             );
           })}
