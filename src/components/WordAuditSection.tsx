@@ -239,14 +239,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
   };
 
   if (word.fixed) {
-    return (
-      <Box sx={{ mt: 3, pt: 2 }}>
-        <Divider sx={{ mb: 2 }} />
-        <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
-          Audit complete — this word is marked fixed.
-        </Typography>
-      </Box>
-    );
+    return null;
   }
 
   return (
