@@ -97,9 +97,10 @@ const UsageFloat: React.FC = () => {
   const [loading, setLoading] = useState(true);
   const [collapsed, setCollapsed] = useState(() => {
     try {
-      return localStorage.getItem(COLLAPSED_KEY) === '1';
+      // Default collapsed; only expand when the user last chose '0'.
+      return localStorage.getItem(COLLAPSED_KEY) !== '0';
     } catch {
-      return false;
+      return true;
     }
   });
 
@@ -134,11 +135,6 @@ const UsageFloat: React.FC = () => {
     });
   };
 
-  const hottest =
-    data?.meters
-      .map((m) => ({ m, pct: ratio(m) ?? 0 }))
-      .sort((a, b) => b.pct - a.pct)[0] ?? null;
-
   return (
     <Box
       sx={{
@@ -146,8 +142,8 @@ const UsageFloat: React.FC = () => {
         left: 16,
         bottom: 16,
         zIndex: (t) => t.zIndex.fab - 1,
-        maxWidth: collapsed ? 200 : 280,
-        width: 'calc(100vw - 32px)',
+        maxWidth: collapsed ? 128 : 280,
+        width: collapsed ? 'auto' : 'calc(100vw - 32px)',
         pointerEvents: 'auto',
       }}
     >
@@ -168,8 +164,8 @@ const UsageFloat: React.FC = () => {
               t.palette.mode === 'dark'
                 ? '0 8px 28px rgba(0,0,0,0.45)'
                 : '0 8px 28px rgba(0,0,0,0.08)',
-            px: 1.5,
-            py: 1.25,
+            px: collapsed ? 1.25 : 1.5,
+            py: collapsed ? 0.75 : 1.25,
             '@media (prefers-reduced-transparency: reduce)': {
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
@@ -180,27 +176,29 @@ const UsageFloat: React.FC = () => {
           <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
             <Typography
               variant="caption"
-              sx={{ fontWeight: 700, letterSpacing: '-0.02em', textTransform: 'uppercase' }}
+              sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}
             >
-              Free-tier usage
+              Usage
             </Typography>
             <Stack direction="row" spacing={0}>
-              <Tooltip title="Refresh">
-                <Box
-                  component={motion.span}
-                  {...pressScale}
-                  sx={{ display: 'inline-flex' }}
-                >
-                  <IconButton
-                    size="small"
-                    aria-label="Refresh usage"
-                    onClick={() => void load()}
-                    disabled={loading}
+              {!collapsed ? (
+                <Tooltip title="Refresh">
+                  <Box
+                    component={motion.span}
+                    {...pressScale}
+                    sx={{ display: 'inline-flex' }}
                   >
-                    {loading ? <CircularProgress size={14} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
-                  </IconButton>
-                </Box>
-              </Tooltip>
+                    <IconButton
+                      size="small"
+                      aria-label="Refresh usage"
+                      onClick={() => void load()}
+                      disabled={loading}
+                    >
+                      {loading ? <CircularProgress size={14} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
+                    </IconButton>
+                  </Box>
+                </Tooltip>
+              ) : null}
               <Tooltip title={collapsed ? 'Expand' : 'Collapse'}>
                 <Box
                   component={motion.span}
@@ -223,26 +221,8 @@ const UsageFloat: React.FC = () => {
             </Stack>
           </Stack>
 
-          <AnimatePresence initial={false} mode="wait">
-            {collapsed ? (
-              <motion.div
-                key="collapsed"
-                initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
-                transition={appleSpring.snappy}
-              >
-                <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 0.5 }}>
-                  {error
-                    ? error
-                    : hottest
-                      ? `${hottest.m.label} ${Math.round(hottest.pct * 100)}%`
-                      : loading
-                        ? 'Loading…'
-                        : 'No data'}
-                </Typography>
-              </motion.div>
-            ) : (
+          <AnimatePresence initial={false}>
+            {!collapsed ? (
               <motion.div
                 key="expanded"
                 initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
@@ -276,7 +256,7 @@ const UsageFloat: React.FC = () => {
                   </Typography>
                 ) : null}
               </motion.div>
-            )}
+            ) : null}
           </AnimatePresence>
         </Box>
       </motion.div>
