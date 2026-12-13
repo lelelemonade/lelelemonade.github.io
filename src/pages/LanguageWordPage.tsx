@@ -35,6 +35,7 @@ import {
   fetchWord,
   patchWord,
   speakLemma,
+  translateTexts,
   WordDetail,
   WiktionaryResult,
 } from '../utils/languagesApi';
@@ -43,6 +44,7 @@ import {
   WikiHtml,
   extractWikiSenses,
   normalizeWikiExamples,
+  stripWikiTags,
 } from '../utils/wikiHtml';
 
 const LanguageWordPage: React.FC = () => {
@@ -56,6 +58,10 @@ const LanguageWordPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [linkLemma, setLinkLemma] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showZh, setShowZh] = useState(false);
+  const [zhBusy, setZhBusy] = useState(false);
+  const [zhDefs, setZhDefs] = useState<string[] | null>(null);
+  const [zhExamples, setZhExamples] = useState<string[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -91,6 +97,9 @@ const LanguageWordPage: React.FC = () => {
     let cancelled = false;
     (async () => {
       setWikiLoading(true);
+      setShowZh(false);
+      setZhDefs(null);
+      setZhExamples(null);
       try {
         const result = await fetchWiktionary({
           lemma: word.lemma,
@@ -174,6 +183,49 @@ const LanguageWordPage: React.FC = () => {
       setError(e instanceof Error ? e.message : 'Link failed');
     } finally {
       setBusy(false);
+    }
+  };
+
+  const loadChineseTranslations = async (): Promise<void> => {
+    if (!word || !wiki) return;
+    if (showZh) {
+      setShowZh(false);
+      return;
+    }
+    if (zhDefs) {
+      setShowZh(true);
+      return;
+    }
+    setZhBusy(true);
+    setError(null);
+    try {
+      const senses = [
+        ...extractWikiSenses(wiki.en_definitions),
+        ...extractWikiSenses(wiki.definitions),
+      ].slice(0, 8);
+      const examples = normalizeWikiExamples(wiki.examples).slice(0, 6);
+      const senseTexts = senses.map((s) => stripWikiTags(s.definitionHtml));
+      const exampleTexts = examples.map((ex) => stripWikiTags(ex.text));
+      const from =
+        word.language === 'de' || word.language === 'en' || word.language === 'ja'
+          ? word.language
+          : undefined;
+      const batch = [...senseTexts, ...exampleTexts].filter((t) => t.length > 0);
+      if (batch.length === 0) {
+        setZhDefs([]);
+        setZhExamples([]);
+        setShowZh(true);
+        return;
+      }
+      const { translations } = await translateTexts({ texts: batch, from });
+      const byText = new Map(translations.map((t) => [t.text, t.translated]));
+      setZhDefs(senseTexts.map((t) => byText.get(t) ?? ''));
+      setZhExamples(exampleTexts.map((t) => byText.get(t) ?? ''));
+      setShowZh(true);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Translation failed');
+    } finally {
+      setZhBusy(false);
     }
   };
 
@@ -378,9 +430,28 @@ const LanguageWordPage: React.FC = () => {
 
         <Divider sx={{ my: 3 }} />
 
-        <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
-          Wiktionary
-        </Typography>
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
+        >
+          <Typography variant="h6" sx={{ letterSpacing: '-0.02em' }}>
+            Wiktionary
+          </Typography>
+          {wiki && (wikiSenses.length > 0 || wikiExamples.length > 0) ? (
+            <Button
+              size="small"
+              variant={showZh ? 'contained' : 'outlined'}
+              disabled={zhBusy || wikiLoading}
+              onClick={() => void loadChineseTranslations()}
+              component={motion.button}
+              {...(prefersReducedMotion ? {} : pressScale)}
+              startIcon={zhBusy ? <CircularProgress size={14} color="inherit" /> : undefined}
+            >
+              {showZh ? '中文 · on' : '中文'}
+            </Button>
+          ) : null}
+        </Stack>
         {wikiLoading ? (
           <CircularProgress size={22} />
         ) : wiki ? (
@@ -410,6 +481,15 @@ const LanguageWordPage: React.FC = () => {
                           '& em': { fontStyle: 'italic' },
                         }}
                       />
+                      {showZh && zhDefs?.[index] ? (
+                        <Typography
+                          variant="body2"
+                          color="text.secondary"
+                          sx={{ mt: 0.5, letterSpacing: 0 }}
+                        >
+                          {zhDefs[index]}
+                        </Typography>
+                      ) : null}
                     </Box>
                   ))}
                 </Stack>
@@ -422,7 +502,7 @@ const LanguageWordPage: React.FC = () => {
                   Examples
                 </Typography>
                 <List dense disablePadding>
-                  {wikiExamples.slice(0, 6).map((ex) => (
+                  {wikiExamples.slice(0, 6).map((ex, index) => (
                     <ListItemText
                       key={ex.text}
                       primary={
@@ -437,17 +517,30 @@ const LanguageWordPage: React.FC = () => {
                         />
                       }
                       secondary={
-                        ex.translation ? (
-                          <WikiHtml
-                            html={ex.translation}
-                            component="span"
-                            sx={{
-                              typography: 'caption',
-                              color: 'text.disabled',
-                              '& strong': { fontWeight: 600 },
-                            }}
-                          />
-                        ) : undefined
+                        <>
+                          {ex.translation ? (
+                            <WikiHtml
+                              html={ex.translation}
+                              component="span"
+                              sx={{
+                                display: 'block',
+                                typography: 'caption',
+                                color: 'text.disabled',
+                                '& strong': { fontWeight: 600 },
+                              }}
+                            />
+                          ) : null}
+                          {showZh && zhExamples?.[index] ? (
+                            <Typography
+                              component="span"
+                              variant="caption"
+                              color="text.secondary"
+                              sx={{ display: 'block', mt: 0.25 }}
+                            >
+                              {zhExamples[index]}
+                            </Typography>
+                          ) : null}
+                        </>
                       }
                       sx={{ my: 0.75, display: 'block' }}
                     />
