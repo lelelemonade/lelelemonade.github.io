@@ -51,12 +51,18 @@ export interface LanguageStats {
   side_learning?: Record<string, { status: string; note: string }>;
 }
 
+export interface WiktionaryExample {
+  text: string;
+  translation?: string;
+}
+
 export interface WiktionaryResult {
   lemma: string;
   language: string;
   definitions: unknown;
   en_definitions: unknown;
-  examples: string[];
+  /** Legacy string[] or structured rows with optional translation. */
+  examples: Array<string | WiktionaryExample>;
   audio: string[];
   candidates: Array<{ lemma: string; language: string; source: string }>;
 }
