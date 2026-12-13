@@ -7,7 +7,6 @@ import {
   Chip,
   Stack,
   Button,
-  IconButton,
   CircularProgress,
   Alert,
   Divider,
@@ -21,7 +20,6 @@ import {
 } from '@mui/material';
 import {
   ArrowBack,
-  VolumeUp,
   Link as LinkIcon,
   Delete as DeleteIcon,
 } from '@mui/icons-material';
@@ -34,12 +32,11 @@ import {
   fetchWiktionary,
   fetchWord,
   patchWord,
-  speakLemma,
   translateTexts,
   WordDetail,
   WiktionaryResult,
 } from '../utils/languagesApi';
-import { fadeUp, pressScale } from '../utils/motion';
+import { fadeUp } from '../utils/motion';
 import {
   WikiHtml,
   extractWikiSenses,
@@ -47,6 +44,17 @@ import {
   stripWikiTags,
 } from '../utils/wikiHtml';
 import { rememberLanguagesHighlight } from '../utils/languagesListNav';
+import SpeakButton from '../components/SpeakButton';
+
+/** Map Wiktionary section language labels to speech codes. */
+function speechLangFromWiki(label: string | undefined, fallback: string): string {
+  if (!label) return fallback;
+  const lower = label.toLowerCase();
+  if (lower.startsWith('german') || lower === 'de') return 'de';
+  if (lower.startsWith('english') || lower === 'en') return 'en';
+  if (lower.startsWith('japanese') || lower === 'ja') return 'ja';
+  return fallback;
+}
 
 const LanguageWordPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -302,21 +310,13 @@ const LanguageWordPage: React.FC = () => {
               ) : null}
             </Stack>
           </Box>
-          <IconButton
-            aria-label="Speak"
-            component={motion.button}
-            {...(prefersReducedMotion ? {} : pressScale)}
-            onClick={() => speakLemma(word.lemma, word.language)}
-            sx={{
-              flexShrink: 0,
-              alignSelf: 'flex-start',
-              mt: 0.5,
-              width: 40,
-              height: 40,
-            }}
-          >
-            <VolumeUp />
-          </IconButton>
+          <SpeakButton
+            text={word.lemma}
+            language={word.language}
+            size="medium"
+            label={`Speak ${word.lemma}`}
+            sx={{ alignSelf: 'flex-start', mt: 0.5 }}
+          />
         </Stack>
 
         {canWrite ? (
@@ -381,26 +381,32 @@ const LanguageWordPage: React.FC = () => {
             No English links yet.
           </Typography>
         ) : (
-          <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: 'wrap' }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             {enLinks.map((link) => (
-              <Chip
-                key={`${link.direction}-${link.id}`}
-                component={RouterLink}
-                to={`/languages/${link.id}`}
-                clickable
-                icon={<LinkIcon />}
-                label={link.lemma}
-                onDelete={
-                  canWrite
-                    ? (e) => {
-                        e.preventDefault();
-                        e.stopPropagation();
-                        void removeLink(link.id, link.direction);
-                      }
-                    : undefined
-                }
-                deleteIcon={canWrite ? <DeleteIcon /> : undefined}
-              />
+              <Stack key={`${link.direction}-${link.id}`} direction="row" spacing={0} alignItems="center">
+                <Chip
+                  component={RouterLink}
+                  to={`/languages/${link.id}`}
+                  clickable
+                  icon={<LinkIcon />}
+                  label={link.lemma}
+                  onDelete={
+                    canWrite
+                      ? (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void removeLink(link.id, link.direction);
+                        }
+                      : undefined
+                  }
+                  deleteIcon={canWrite ? <DeleteIcon /> : undefined}
+                />
+                <SpeakButton
+                  text={link.lemma}
+                  language="en"
+                  label={`Speak ${link.lemma}`}
+                />
+              </Stack>
             ))}
           </Stack>
         )}
@@ -458,25 +464,37 @@ const LanguageWordPage: React.FC = () => {
                   Definitions
                 </Typography>
                 <Stack spacing={1.25} sx={{ mt: 0.5 }}>
-                  {wikiSenses.map((sense, index) => (
+                  {wikiSenses.map((sense, index) => {
+                    const plain = stripWikiTags(sense.definitionHtml);
+                    const senseLang = speechLangFromWiki(sense.language, 'en');
+                    return (
                     <Box key={`${sense.definitionHtml}-${index}`}>
                       {sense.partOfSpeech || sense.language ? (
                         <Typography variant="caption" color="text.secondary">
                           {[sense.language, sense.partOfSpeech].filter(Boolean).join(' · ')}
                         </Typography>
                       ) : null}
-                      <WikiHtml
-                        html={sense.definitionHtml}
-                        component="p"
-                        sx={{
-                          m: 0,
-                          typography: 'body2',
-                          color: 'text.primary',
-                          '& a': { color: 'primary.main' },
-                          '& strong': { fontWeight: 700 },
-                          '& em': { fontStyle: 'italic' },
-                        }}
-                      />
+                      <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                        <WikiHtml
+                          html={sense.definitionHtml}
+                          component="p"
+                          sx={{
+                            m: 0,
+                            flex: 1,
+                            minWidth: 0,
+                            typography: 'body2',
+                            color: 'text.primary',
+                            '& a': { color: 'primary.main' },
+                            '& strong': { fontWeight: 700 },
+                            '& em': { fontStyle: 'italic' },
+                          }}
+                        />
+                        <SpeakButton
+                          text={plain}
+                          language={senseLang}
+                          label="Speak definition"
+                        />
+                      </Stack>
                       {zhDefs?.[index] ? (
                         <Typography
                           variant="body2"
@@ -487,7 +505,8 @@ const LanguageWordPage: React.FC = () => {
                         </Typography>
                       ) : null}
                     </Box>
-                  ))}
+                    );
+                  })}
                 </Stack>
               </Box>
             ) : null}
@@ -498,19 +517,30 @@ const LanguageWordPage: React.FC = () => {
                   Examples
                 </Typography>
                 <List dense disablePadding>
-                  {wikiExamples.slice(0, 6).map((ex, index) => (
+                  {wikiExamples.slice(0, 6).map((ex, index) => {
+                    const plain = stripWikiTags(ex.text);
+                    return (
                     <ListItemText
                       key={ex.text}
                       primary={
-                        <WikiHtml
-                          html={ex.text}
-                          component="span"
-                          sx={{
-                            typography: 'body2',
-                            color: 'text.secondary',
-                            '& strong': { color: 'text.primary', fontWeight: 700 },
-                          }}
-                        />
+                        <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                          <WikiHtml
+                            html={ex.text}
+                            component="span"
+                            sx={{
+                              flex: 1,
+                              minWidth: 0,
+                              typography: 'body2',
+                              color: 'text.secondary',
+                              '& strong': { color: 'text.primary', fontWeight: 700 },
+                            }}
+                          />
+                          <SpeakButton
+                            text={plain}
+                            language={word.language}
+                            label="Speak example"
+                          />
+                        </Stack>
                       }
                       secondary={
                         <>
@@ -540,7 +570,8 @@ const LanguageWordPage: React.FC = () => {
                       }
                       sx={{ my: 0.75, display: 'block' }}
                     />
-                  ))}
+                    );
+                  })}
                 </List>
               </Box>
             ) : (
