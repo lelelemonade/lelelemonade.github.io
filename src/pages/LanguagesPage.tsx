@@ -34,6 +34,10 @@ import {
   Word,
 } from '../utils/languagesApi';
 import { appleSpring, fadeUp } from '../utils/motion';
+import {
+  rememberLanguagesHighlight,
+  takeLanguagesHighlight,
+} from '../utils/languagesListNav';
 import LanguageImportDialog from '../components/LanguageImportDialog';
 import methodMarkdown from '../content/languages/method.md?raw';
 
@@ -47,6 +51,19 @@ interface ListState {
   searchTerm: string;
   pos: string | null;
   learnedFilter: LearnedFilter;
+}
+
+interface WordsSnapshot {
+  key: string;
+  words: Word[];
+  stats: LanguageStats | null;
+}
+
+/** In-memory list so ← Languages does not flash the page top / spinner. */
+let wordsSnapshot: WordsSnapshot | null = null;
+
+function listQueryKey(state: ListState): string {
+  return [state.lang, state.searchTerm, state.pos ?? '', state.learnedFilter].join('\0');
 }
 
 function loadListState(): ListState {
@@ -84,32 +101,39 @@ const LanguagesPage: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
   const navigate = useNavigate();
   const initial = useRef(loadListState()).current;
-  const pendingScroll = useRef<number | null>(null);
-  const [stats, setStats] = useState<LanguageStats | null>(null);
-  const [words, setWords] = useState<Word[]>([]);
-  const [loading, setLoading] = useState(true);
+  const initialKey = listQueryKey(initial);
+  const cached =
+    wordsSnapshot?.key === initialKey ? wordsSnapshot : null;
+  const pendingScroll = useRef<number | null>((() => {
+    try {
+      const y = sessionStorage.getItem(LIST_SCROLL_KEY);
+      if (y != null) {
+        sessionStorage.removeItem(LIST_SCROLL_KEY);
+        const n = Number(y);
+        return Number.isNaN(n) ? null : n;
+      }
+    } catch {
+      /* ignore */
+    }
+    return null;
+  })());
+  const pendingHighlight = useRef<string | null>(takeLanguagesHighlight());
+  const restoredRef = useRef(false);
+  const [skipEntrance] = useState(() => !!cached);
+  const [stats, setStats] = useState<LanguageStats | null>(cached?.stats ?? null);
+  const [words, setWords] = useState<Word[]>(cached?.words ?? []);
+  const [loading, setLoading] = useState(!cached);
   const [searchTerm, setSearchTerm] = useState(initial.searchTerm);
   const [pos, setPos] = useState<string | null>(initial.pos);
   const [lang, setLang] = useState<'de' | 'en'>(initial.lang);
   const [learnedFilter, setLearnedFilter] = useState<LearnedFilter>(initial.learnedFilter);
   const [canWrite, setCanWrite] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [highlightId, setHighlightId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
     message: string;
     severity: 'success' | 'error';
   } | null>(null);
-
-  useEffect(() => {
-    try {
-      const y = sessionStorage.getItem(LIST_SCROLL_KEY);
-      if (y != null) {
-        pendingScroll.current = Number(y);
-        sessionStorage.removeItem(LIST_SCROLL_KEY);
-      }
-    } catch {
-      /* ignore */
-    }
-  }, []);
 
   useEffect(() => {
     try {
@@ -131,8 +155,9 @@ const LanguagesPage: React.FC = () => {
     };
   }, []);
 
-  const load = useCallback(async () => {
-    setLoading(true);
+  const load = useCallback(async (opts?: { soft?: boolean }) => {
+    const soft = opts?.soft === true;
+    if (!soft) setLoading(true);
     try {
       const learned =
         learnedFilter === 'unlearned' ? false : learnedFilter === 'learned' ? true : undefined;
@@ -146,6 +171,8 @@ const LanguagesPage: React.FC = () => {
           limit: 200,
         }),
       ]);
+      const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+      wordsSnapshot = { key, words: list.words, stats: s };
       setStats(s);
       setWords(list.words);
     } catch (e) {
@@ -159,18 +186,45 @@ const LanguagesPage: React.FC = () => {
   }, [lang, pos, searchTerm, learnedFilter]);
 
   useEffect(() => {
+    const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+    const soft = wordsSnapshot?.key === key && wordsSnapshot.words.length > 0;
     const t = window.setTimeout(() => {
-      void load();
-    }, 200);
+      void load({ soft });
+    }, soft ? 0 : 200);
     return () => window.clearTimeout(t);
-  }, [load]);
+  }, [load, lang, searchTerm, pos, learnedFilter]);
 
   useLayoutEffect(() => {
-    if (loading || pendingScroll.current == null) return;
+    if (loading || restoredRef.current) return;
+    if (words.length === 0 && pendingHighlight.current == null && pendingScroll.current == null) {
+      return;
+    }
+
+    const highlight = pendingHighlight.current;
+    pendingHighlight.current = null;
     const y = pendingScroll.current;
     pendingScroll.current = null;
-    window.scrollTo({ top: y, behavior: 'auto' });
+    restoredRef.current = true;
+
+    if (highlight) {
+      const el = document.querySelector<HTMLElement>(`[data-word-id="${CSS.escape(highlight)}"]`);
+      if (el) {
+        el.scrollIntoView({ block: 'center', behavior: 'auto' });
+        setHighlightId(highlight);
+        return;
+      }
+    }
+    if (y != null && !Number.isNaN(y)) {
+      window.scrollTo({ top: y, behavior: 'auto' });
+    }
   }, [loading, words]);
+
+  useEffect(() => {
+    if (!highlightId) return;
+    const ms = prefersReducedMotion ? 400 : 1100;
+    const t = window.setTimeout(() => setHighlightId(null), ms);
+    return () => window.clearTimeout(t);
+  }, [highlightId, prefersReducedMotion]);
 
   const openWord = (wordId: string): void => {
     try {
@@ -178,6 +232,7 @@ const LanguagesPage: React.FC = () => {
     } catch {
       /* ignore */
     }
+    rememberLanguagesHighlight(wordId);
     void navigate(`/languages/${wordId}`);
   };
 
@@ -336,15 +391,50 @@ const LanguagesPage: React.FC = () => {
         <Alert severity="info">No words yet{canWrite ? ' — import a CSV to start.' : '.'}</Alert>
       ) : (
         <Stack spacing={1}>
-          {words.map((word, i) => (
+          {words.map((word, i) => {
+            const isHighlighted = highlightId === word.id;
+            return (
             <Card
               key={word.id}
+              data-word-id={word.id}
               component={motion.div}
-              initial={prefersReducedMotion ? false : { opacity: 0, y: 8 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ ...appleSpring.snappy, delay: Math.min(i * 0.02, 0.3) }}
+              initial={
+                prefersReducedMotion || skipEntrance
+                  ? false
+                  : { opacity: 0, y: 8 }
+              }
+              animate={
+                isHighlighted && !prefersReducedMotion
+                  ? {
+                      opacity: 1,
+                      y: 0,
+                      backgroundColor: [
+                        'rgba(0,0,0,0)',
+                        'rgba(10,132,255,0.18)',
+                        'rgba(10,132,255,0.06)',
+                        'rgba(0,0,0,0)',
+                      ],
+                    }
+                  : isHighlighted
+                    ? {
+                        opacity: 1,
+                        y: 0,
+                        backgroundColor: 'rgba(10,132,255,0.12)',
+                      }
+                    : { opacity: 1, y: 0, backgroundColor: 'rgba(0,0,0,0)' }
+              }
+              transition={
+                isHighlighted && !prefersReducedMotion
+                  ? { duration: 0.95, times: [0, 0.22, 0.55, 1], ease: 'easeInOut' }
+                  : { ...appleSpring.snappy, delay: Math.min(i * 0.02, 0.3) }
+              }
               elevation={0}
-              sx={{ border: 1, borderColor: 'divider', borderRadius: 2 }}
+              sx={{
+                border: 1,
+                borderColor: isHighlighted ? 'primary.main' : 'divider',
+                borderRadius: 2,
+                overflow: 'hidden',
+              }}
             >
               <CardActionArea
                 component={RouterLink}
@@ -383,7 +473,8 @@ const LanguagesPage: React.FC = () => {
                 </CardContent>
               </CardActionArea>
             </Card>
-          ))}
+            );
+          })}
         </Stack>
       )}
 

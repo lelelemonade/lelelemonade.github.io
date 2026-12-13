@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Link as RouterLink, useParams } from 'react-router-dom';
+import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -46,13 +46,16 @@ import {
   normalizeWikiExamples,
   stripWikiTags,
 } from '../utils/wikiHtml';
+import { rememberLanguagesHighlight } from '../utils/languagesListNav';
 
 const LanguageWordPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
+  const navigate = useNavigate();
   const prefersReducedMotion = useReducedMotion();
   const [word, setWord] = useState<WordDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [canWrite, setCanWrite] = useState(false);
+  const [authReady, setAuthReady] = useState(false);
   const [wiki, setWiki] = useState<WiktionaryResult | null>(null);
   const [wikiLoading, setWikiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -62,10 +65,17 @@ const LanguageWordPage: React.FC = () => {
   const [zhExamples, setZhExamples] = useState<string[] | null>(null);
 
   useEffect(() => {
+    if (id) rememberLanguagesHighlight(id);
+  }, [id]);
+
+  useEffect(() => {
     let cancelled = false;
     (async () => {
       const session = await tryPasskeyAdminLogin({ interactive: false });
-      if (!cancelled) setCanWrite(!!session);
+      if (!cancelled) {
+        setCanWrite(!!session);
+        setAuthReady(true);
+      }
     })();
     return () => {
       cancelled = true;
@@ -91,7 +101,7 @@ const LanguageWordPage: React.FC = () => {
   }, [load]);
 
   useEffect(() => {
-    if (!word) return;
+    if (!word || !authReady) return;
     let cancelled = false;
     (async () => {
       setWikiLoading(true);
@@ -114,6 +124,9 @@ const LanguageWordPage: React.FC = () => {
       if (cancelled) return;
       setWiki(result);
       setWikiLoading(false);
+
+      // Azure Translator is billed — only after passkey verification.
+      if (!canWrite) return;
 
       try {
         const senses = [
@@ -160,7 +173,7 @@ const LanguageWordPage: React.FC = () => {
     return () => {
       cancelled = true;
     };
-  }, [word, canWrite]);
+  }, [word, canWrite, authReady]);
 
   const toggleLearned = async (): Promise<void> => {
     if (!word || !canWrite) return;
@@ -261,11 +274,12 @@ const LanguageWordPage: React.FC = () => {
   return (
     <Container maxWidth="sm" sx={{ py: { xs: 3, md: 5 } }}>
       <Button
-        component={RouterLink}
-        to="/languages"
         startIcon={<ArrowBack />}
         sx={{ mb: 2 }}
-        {...(prefersReducedMotion ? {} : {})}
+        onClick={() => {
+          if (id) rememberLanguagesHighlight(id);
+          void navigate('/languages');
+        }}
       >
         Languages
       </Button>
