@@ -21,6 +21,10 @@ export interface Word {
   updated_at: number;
 }
 
+export interface LinkMetadata {
+  note_zh?: string;
+}
+
 export interface LinkedWord {
   id: string;
   language: string;
@@ -28,6 +32,7 @@ export interface LinkedWord {
   pos: string;
   learned: boolean;
   direction: 'in' | 'out' | string;
+  link_metadata?: LinkMetadata | Record<string, unknown>;
 }
 
 export interface WordDetail {
@@ -229,6 +234,7 @@ export async function createLink(body: {
   from_word_id: string;
   to_word_id: string;
   relation?: string;
+  metadata?: LinkMetadata | Record<string, unknown>;
 }): Promise<void> {
   const response = await fetch(`${API_BASE}/languages/links`, {
     method: 'POST',
@@ -322,8 +328,18 @@ export interface ExplainProposal {
   existing_id?: string | null;
 }
 
+export interface LexiconZh {
+  summary?: string;
+  register?: string;
+  politeness?: string;
+  listener_feel?: string;
+  usage?: string;
+  culture?: string;
+}
+
 export interface ExplainResult {
   explanation_zh: string;
+  lexicon_zh?: LexiconZh;
   azure_literals: {
     de?: string | null;
     en?: string | null;

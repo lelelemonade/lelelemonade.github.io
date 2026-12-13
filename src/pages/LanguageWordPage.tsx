@@ -10,6 +10,7 @@ import {
   CircularProgress,
   Alert,
   Divider,
+  MenuItem,
   TextField,
   List,
   ListItemButton,
@@ -46,6 +47,8 @@ import {
 import { rememberLanguagesHighlight } from '../utils/languagesListNav';
 import SpeakButton from '../components/SpeakButton';
 import WordAuditSection from '../components/WordAuditSection';
+import LexiconZhBlock, { lexiconFromMetadata } from '../components/LexiconZhBlock';
+import type { WordLanguage } from '../utils/languagesApi';
 
 /** Map Wiktionary section language labels to speech codes. */
 function speechLangFromWiki(label: string | undefined, fallback: string): string {
@@ -69,6 +72,7 @@ const LanguageWordPage: React.FC = () => {
   const [wikiLoading, setWikiLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [linkLemma, setLinkLemma] = useState('');
+  const [linkLanguage, setLinkLanguage] = useState<WordLanguage>('en');
   const [busy, setBusy] = useState(false);
   const [zhDefs, setZhDefs] = useState<string[] | null>(null);
   const [zhExamples, setZhExamples] = useState<string[] | null>(null);
@@ -238,7 +242,7 @@ const LanguageWordPage: React.FC = () => {
     setBusy(true);
     try {
       const created = await createWord({
-        language: 'en',
+        language: linkLanguage,
         lemma: linkLemma.trim(),
         pos: word.pos,
       });
@@ -273,7 +277,12 @@ const LanguageWordPage: React.FC = () => {
 
   const meta = word.metadata ?? {};
   const enLinks = word.links.filter((l) => l.language === 'en');
-  const otherLinks = word.links.filter((l) => l.language !== 'en');
+  const jaLinks = word.links.filter((l) => l.language === 'ja');
+  const otherLinks = word.links.filter(
+    (l) => l.language !== 'en' && l.language !== 'ja',
+  );
+  const lexiconZh =
+    word.language === 'de' ? lexiconFromMetadata(word.metadata) : null;
   const wikiSenses = [
     ...extractWikiSenses(wiki?.en_definitions),
     ...extractWikiSenses(wiki?.definitions),
@@ -340,7 +349,9 @@ const LanguageWordPage: React.FC = () => {
           </Alert>
         ) : null}
 
-        {word.explanations_zh.length > 0 ? (
+        {lexiconZh ? <LexiconZhBlock lexicon={lexiconZh} /> : null}
+
+        {!lexiconZh && word.explanations_zh.length > 0 ? (
           <Paper
             elevation={0}
             sx={{ mt: 3, p: 2, borderRadius: 2, border: 1, borderColor: 'divider' }}
@@ -348,9 +359,13 @@ const LanguageWordPage: React.FC = () => {
             <Typography variant="overline" color="text.secondary">
               Chinese gloss
             </Typography>
-            <Typography variant="body1" sx={{ mt: 0.5 }}>
-              {word.explanations_zh.join(' · ')}
-            </Typography>
+            <Stack spacing={1} sx={{ mt: 0.5 }}>
+              {word.explanations_zh.map((line) => (
+                <Typography key={line} variant="body1" sx={{ lineHeight: 1.65 }}>
+                  {line}
+                </Typography>
+              ))}
+            </Stack>
           </Paper>
         ) : null}
 
@@ -390,7 +405,7 @@ const LanguageWordPage: React.FC = () => {
                   to={`/languages/${link.id}`}
                   clickable
                   icon={<LinkIcon />}
-                  label={link.lemma}
+                  label={linkLabel(link)}
                   onDelete={
                     canWrite
                       ? (e) => {
@@ -405,6 +420,44 @@ const LanguageWordPage: React.FC = () => {
                 <SpeakButton
                   text={link.lemma}
                   language="en"
+                  label={`Speak ${link.lemma}`}
+                />
+              </Stack>
+            ))}
+          </Stack>
+        )}
+
+        <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mt: 3, mb: 1 }}>
+          Linked Japanese
+        </Typography>
+        {jaLinks.length === 0 ? (
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+            No Japanese links yet.
+          </Typography>
+        ) : (
+          <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
+            {jaLinks.map((link) => (
+              <Stack key={`${link.direction}-${link.id}`} direction="row" spacing={0} alignItems="center">
+                <Chip
+                  component={RouterLink}
+                  to={`/languages/${link.id}`}
+                  clickable
+                  icon={<LinkIcon />}
+                  label={linkLabel(link)}
+                  onDelete={
+                    canWrite
+                      ? (e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void removeLink(link.id, link.direction);
+                        }
+                      : undefined
+                  }
+                  deleteIcon={canWrite ? <DeleteIcon /> : undefined}
+                />
+                <SpeakButton
+                  text={link.lemma}
+                  language="ja"
                   label={`Speak ${link.lemma}`}
                 />
               </Stack>
@@ -434,9 +487,20 @@ const LanguageWordPage: React.FC = () => {
         {canWrite ? (
           <Stack direction="row" spacing={1} sx={{ mt: 2 }}>
             <TextField
+              select
+              size="small"
+              label="Lang"
+              value={linkLanguage}
+              onChange={(e) => setLinkLanguage(e.target.value as WordLanguage)}
+              sx={{ width: 96, flexShrink: 0 }}
+            >
+              <MenuItem value="en">EN</MenuItem>
+              <MenuItem value="ja">JA</MenuItem>
+            </TextField>
+            <TextField
               size="small"
               fullWidth
-              placeholder="Add English lemma…"
+              placeholder="Lemma to link…"
               value={linkLemma}
               onChange={(e) => setLinkLemma(e.target.value)}
             />
@@ -627,6 +691,18 @@ const LanguageWordPage: React.FC = () => {
     </Container>
   );
 };
+
+function linkNoteZh(link: WordDetail['links'][number]): string | undefined {
+  const meta = link.link_metadata;
+  if (!meta || typeof meta !== 'object') return undefined;
+  const note = (meta as { note_zh?: unknown }).note_zh;
+  return typeof note === 'string' && note.trim() ? note.trim() : undefined;
+}
+
+function linkLabel(link: WordDetail['links'][number]): string {
+  const note = linkNoteZh(link);
+  return note ? `${link.lemma} — ${note}` : link.lemma;
+}
 
 const MetaLine: React.FC<{ label: string; value: string }> = ({ label, value }) => (
   <Typography variant="body2">
