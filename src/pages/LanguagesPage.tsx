@@ -429,6 +429,7 @@ const LanguagesPage: React.FC = () => {
             <ToggleButton value="verb">Verb</ToggleButton>
             <ToggleButton value="noun">Noun</ToggleButton>
             <ToggleButton value="adjective">Adj</ToggleButton>
+            <ToggleButton value="adverb">Adv</ToggleButton>
           </ToggleButtonGroup>
         </Stack>
         <ToggleButtonGroup
