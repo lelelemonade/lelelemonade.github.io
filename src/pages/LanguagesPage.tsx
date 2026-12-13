@@ -21,7 +21,7 @@ import {
   IconButton,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
-import UploadIcon from '@mui/icons-material/Upload';
+import AddIcon from '@mui/icons-material/Add';
 import TranslateIcon from '@mui/icons-material/Translate';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import CheckCircle from '@mui/icons-material/CheckCircle';
@@ -41,21 +41,32 @@ import {
   takeLanguagesHighlight,
 } from '../utils/languagesListNav';
 import LanguageExplainChat from '../components/LanguageExplainChat';
-import LanguageImportDialog from '../components/LanguageImportDialog';
+import ManualAddWordDialog from '../components/ManualAddWordDialog';
 import SpeakButton from '../components/SpeakButton';
 import UsageFloat from '../components/UsageFloat';
 import methodMarkdown from '../content/languages/method.md?raw';
 
 type LearnedFilter = 'unlearned' | 'learned' | 'both';
+type ListLang = 'de' | 'en' | 'ja';
 
 const LIST_STATE_KEY = 'languages_list_state_v1';
 const LIST_SCROLL_KEY = 'languages_list_scroll_v1';
 
 interface ListState {
-  lang: 'de' | 'en';
+  lang: ListLang;
   searchTerm: string;
-  pos: string | null;
   learnedFilter: LearnedFilter;
+}
+
+function languageName(lang: ListLang): string {
+  if (lang === 'de') return 'German';
+  if (lang === 'en') return 'English';
+  return 'Japanese';
+}
+
+function parseListLang(value: unknown): ListLang {
+  if (value === 'en' || value === 'ja') return value;
+  return 'de';
 }
 
 interface WordsSnapshot {
@@ -68,14 +79,14 @@ interface WordsSnapshot {
 let wordsSnapshot: WordsSnapshot | null = null;
 
 function listQueryKey(state: ListState): string {
-  return [state.lang, state.searchTerm, state.pos ?? '', state.learnedFilter].join('\0');
+  return [state.lang, state.searchTerm, state.learnedFilter].join('\0');
 }
 
 function loadListState(): ListState {
   try {
     const raw = sessionStorage.getItem(LIST_STATE_KEY);
     if (!raw) {
-      return { lang: 'de', searchTerm: '', pos: null, learnedFilter: 'unlearned' };
+      return { lang: 'de', searchTerm: '', learnedFilter: 'unlearned' };
     }
     const parsed = JSON.parse(raw) as Partial<ListState>;
     const learnedFilter: LearnedFilter =
@@ -85,13 +96,12 @@ function loadListState(): ListState {
         ? parsed.learnedFilter
         : 'unlearned';
     return {
-      lang: parsed.lang === 'en' ? 'en' : 'de',
+      lang: parseListLang(parsed.lang),
       searchTerm: typeof parsed.searchTerm === 'string' ? parsed.searchTerm : '',
-      pos: typeof parsed.pos === 'string' ? parsed.pos : null,
       learnedFilter,
     };
   } catch {
-    return { lang: 'de', searchTerm: '', pos: null, learnedFilter: 'unlearned' };
+    return { lang: 'de', searchTerm: '', learnedFilter: 'unlearned' };
   }
 }
 
@@ -129,11 +139,10 @@ const LanguagesPage: React.FC = () => {
   const [words, setWords] = useState<Word[]>(cached?.words ?? []);
   const [loading, setLoading] = useState(!cached);
   const [searchTerm, setSearchTerm] = useState(initial.searchTerm);
-  const [pos, setPos] = useState<string | null>(initial.pos);
-  const [lang, setLang] = useState<'de' | 'en'>(initial.lang);
+  const [lang, setLang] = useState<ListLang>(initial.lang);
   const [learnedFilter, setLearnedFilter] = useState<LearnedFilter>(initial.learnedFilter);
   const [canWrite, setCanWrite] = useState(false);
-  const [importOpen, setImportOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
@@ -143,12 +152,12 @@ const LanguagesPage: React.FC = () => {
 
   useEffect(() => {
     try {
-      const state: ListState = { lang, searchTerm, pos, learnedFilter };
+      const state: ListState = { lang, searchTerm, learnedFilter };
       sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify(state));
     } catch {
       /* ignore */
     }
-  }, [lang, searchTerm, pos, learnedFilter]);
+  }, [lang, searchTerm, learnedFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -172,12 +181,11 @@ const LanguagesPage: React.FC = () => {
         fetchWords({
           lang,
           q: searchTerm.trim() || undefined,
-          pos: pos || undefined,
           learned,
           limit: 200,
         }),
       ]);
-      const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+      const key = listQueryKey({ lang, searchTerm, learnedFilter });
       wordsSnapshot = { key, words: list.words, stats: s };
       setStats(s);
       setWords(list.words);
@@ -189,16 +197,16 @@ const LanguagesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [lang, pos, searchTerm, learnedFilter]);
+  }, [lang, searchTerm, learnedFilter]);
 
   useEffect(() => {
-    const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+    const key = listQueryKey({ lang, searchTerm, learnedFilter });
     const soft = wordsSnapshot?.key === key && wordsSnapshot.words.length > 0;
     const t = window.setTimeout(() => {
       void load({ soft });
     }, soft ? 0 : 200);
     return () => window.clearTimeout(t);
-  }, [load, lang, searchTerm, pos, learnedFilter]);
+  }, [load, lang, searchTerm, learnedFilter]);
 
   useLayoutEffect(() => {
     if (loading || restoredRef.current) return;
@@ -260,7 +268,7 @@ const LanguagesPage: React.FC = () => {
             w.id === word.id ? { ...w, learned: nextLearned } : w,
           );
         }
-        const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+        const key = listQueryKey({ lang, searchTerm, learnedFilter });
         if (wordsSnapshot?.key === key) {
           wordsSnapshot = {
             key,
@@ -285,7 +293,7 @@ const LanguagesPage: React.FC = () => {
             },
           },
         };
-        const key = listQueryKey({ lang, searchTerm, pos, learnedFilter });
+        const key = listQueryKey({ lang, searchTerm, learnedFilter });
         if (wordsSnapshot?.key === key) {
           wordsSnapshot = { ...wordsSnapshot, stats: updated };
         }
@@ -311,6 +319,7 @@ const LanguagesPage: React.FC = () => {
 
   const deStats = stats?.languages?.de;
   const enStats = stats?.languages?.en;
+  const jaStats = stats?.languages?.ja;
   const methodBody = stripFrontmatter(methodMarkdown);
 
   return (
@@ -333,7 +342,7 @@ const LanguagesPage: React.FC = () => {
           Languages
         </Typography>
         <Typography variant="body1" color="text.secondary" sx={{ mt: 1, maxWidth: 540 }}>
-          German-first vocabulary with English links and Chinese glosses. Viewers can browse
+          German, English, and Japanese vocabulary with Chinese glosses. Viewers can browse
           progress; only I can edit.
         </Typography>
       </Box>
@@ -359,22 +368,13 @@ const LanguagesPage: React.FC = () => {
           active={lang === 'en'}
           onClick={() => setLang('en')}
         />
-        <Box
-          sx={{
-            flex: 1,
-            p: 2,
-            borderRadius: 2,
-            bgcolor: 'action.hover',
-            opacity: 0.85,
-          }}
-        >
-          <Typography variant="subtitle2" sx={{ letterSpacing: '-0.01em' }}>
-            Japanese
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Side learning — coming soon
-          </Typography>
-        </Box>
+        <StatCard
+          title="Japanese"
+          learned={jaStats?.learned ?? 0}
+          total={jaStats?.total ?? 0}
+          active={lang === 'ja'}
+          onClick={() => setLang('ja')}
+        />
       </Stack>
 
       <Box
@@ -409,37 +409,20 @@ const LanguagesPage: React.FC = () => {
       </Box>
 
       <Stack spacing={1.5} sx={{ mb: 2 }}>
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          spacing={1.5}
-          alignItems={{ sm: 'center' }}
-        >
-          <TextField
-            fullWidth
-            size="small"
-            placeholder={`Search ${lang === 'de' ? 'German' : 'English'} words…`}
-            value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
-            InputProps={{
-              startAdornment: (
-                <InputAdornment position="start">
-                  <SearchIcon fontSize="small" />
-                </InputAdornment>
-              ),
-            }}
-          />
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={pos}
-            onChange={(_, v) => setPos(v)}
-          >
-            <ToggleButton value="verb">Verb</ToggleButton>
-            <ToggleButton value="noun">Noun</ToggleButton>
-            <ToggleButton value="adjective">Adj</ToggleButton>
-            <ToggleButton value="adverb">Adv</ToggleButton>
-          </ToggleButtonGroup>
-        </Stack>
+        <TextField
+          fullWidth
+          size="small"
+          placeholder={`Search ${languageName(lang)} words…`}
+          value={searchTerm}
+          onChange={(e) => setSearchTerm(e.target.value)}
+          InputProps={{
+            startAdornment: (
+              <InputAdornment position="start">
+                <SearchIcon fontSize="small" />
+              </InputAdornment>
+            ),
+          }}
+        />
         <ToggleButtonGroup
           exclusive
           size="small"
@@ -460,7 +443,7 @@ const LanguagesPage: React.FC = () => {
           <CircularProgress size={28} />
         </Box>
       ) : words.length === 0 ? (
-        <Alert severity="info">No words yet{canWrite ? ' — import a CSV to start.' : '.'}</Alert>
+        <Alert severity="info">No words yet.</Alert>
       ) : (
         <Stack spacing={1}>
           {words.map((word, i) => {
@@ -587,20 +570,40 @@ const LanguagesPage: React.FC = () => {
         <>
           <UsageFloat />
           <Fab
+            variant="extended"
             color="primary"
-            aria-label="Import CSV"
-            onClick={() => setImportOpen(true)}
-            sx={{ position: 'fixed', bottom: 24, right: 24 }}
+            aria-label="Manually add word"
+            onClick={() => setAddOpen(true)}
+            sx={{
+              position: 'fixed',
+              bottom: 24,
+              right: 24,
+              textTransform: 'none',
+              letterSpacing: 0,
+              '&:active': { transform: 'scale(0.97)' },
+              '@media (prefers-reduced-motion: reduce)': {
+                '&:active': { transform: 'none' },
+              },
+            }}
           >
-            <UploadIcon />
+            <AddIcon sx={{ mr: 1 }} />
+            Add word
           </Fab>
         </>
       ) : null}
 
-      <LanguageImportDialog
-        open={importOpen}
-        onClose={() => setImportOpen(false)}
-        onImported={() => void load()}
+      <ManualAddWordDialog
+        open={addOpen}
+        onClose={() => setAddOpen(false)}
+        onAdded={(language, lemma) => {
+          setLang(language);
+          setSearchTerm(lemma);
+          setLearnedFilter('unlearned');
+          setNotification({
+            message: `Added ${lemma}`,
+            severity: 'success',
+          });
+        }}
       />
 
       <Snackbar
