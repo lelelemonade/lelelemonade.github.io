@@ -305,6 +305,48 @@ export async function translateTexts(params: {
   return parseJson(response);
 }
 
+export interface ExplainAlternative {
+  lemma: string;
+  pos?: string | null;
+  note_zh?: string | null;
+}
+
+export interface ExplainProposal {
+  language: WordLanguage | string;
+  lemma: string;
+  pos: WordPos | string;
+  explanations_zh: string[];
+  note_zh?: string | null;
+  exists: boolean;
+  existing_id?: string | null;
+}
+
+export interface ExplainResult {
+  explanation_zh: string;
+  azure_literals: {
+    de?: string | null;
+    en?: string | null;
+    ja?: string | null;
+  };
+  alternatives: {
+    de: ExplainAlternative[];
+    en: ExplainAlternative[];
+    ja: ExplainAlternative[];
+  };
+  proposals: ExplainProposal[];
+  model: string;
+}
+
+/** Workers AI + Azure vocabulary coach (admin only). */
+export async function explainWord(message: string): Promise<ExplainResult> {
+  const response = await fetch(`${API_BASE}/languages/explain`, {
+    method: 'POST',
+    headers: requireAuthHeaders(),
+    body: JSON.stringify({ message }),
+  });
+  return parseJson(response);
+}
+
 /** BCP-47 tags used for Web Speech; iOS Safari also needs an explicit matching voice. */
 const SPEECH_LANG: Record<string, string> = {
   de: 'de-DE',

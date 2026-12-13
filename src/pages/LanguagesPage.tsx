@@ -40,6 +40,7 @@ import {
   rememberLanguagesHighlight,
   takeLanguagesHighlight,
 } from '../utils/languagesListNav';
+import LanguageExplainChat from '../components/LanguageExplainChat';
 import LanguageImportDialog from '../components/LanguageImportDialog';
 import SpeakButton from '../components/SpeakButton';
 import methodMarkdown from '../content/languages/method.md?raw';
@@ -387,17 +388,23 @@ const LanguagesPage: React.FC = () => {
           borderColor: 'divider',
         }}
       >
-        <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
-          How I learn
-        </Typography>
-        <Box
-          sx={{
-            '& p': { m: 0, mb: 1.25, color: 'text.secondary', lineHeight: 1.6 },
-            '& strong': { color: 'text.primary', fontWeight: 600 },
-          }}
-        >
-          <ReactMarkdown>{methodBody}</ReactMarkdown>
-        </Box>
+        {canWrite ? (
+          <LanguageExplainChat />
+        ) : (
+          <>
+            <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
+              How I learn
+            </Typography>
+            <Box
+              sx={{
+                '& p': { m: 0, mb: 1.25, color: 'text.secondary', lineHeight: 1.6 },
+                '& strong': { color: 'text.primary', fontWeight: 600 },
+              }}
+            >
+              <ReactMarkdown>{methodBody}</ReactMarkdown>
+            </Box>
+          </>
+        )}
       </Box>
 
       <Stack spacing={1.5} sx={{ mb: 2 }}>
