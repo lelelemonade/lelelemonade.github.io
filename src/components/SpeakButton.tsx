@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useRef } from 'react';
 import IconButton from '@mui/material/IconButton';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -23,8 +23,15 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
   sx,
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const spokeFromPointerRef = useRef(false);
   const trimmed = text.replace(/\//g, '').trim();
   if (!trimmed) return null;
+
+  const triggerSpeak = (e: React.SyntheticEvent) => {
+    e.preventDefault();
+    e.stopPropagation();
+    speakLemma(trimmed, language);
+  };
 
   return (
     <IconButton
@@ -32,10 +39,19 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
       size={size}
       component={motion.button}
       {...(prefersReducedMotion ? {} : pressScale)}
+      onPointerDown={(e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        spokeFromPointerRef.current = true;
+        triggerSpeak(e);
+      }}
       onClick={(e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        speakLemma(trimmed, language);
+        if (spokeFromPointerRef.current) {
+          spokeFromPointerRef.current = false;
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
+        triggerSpeak(e);
       }}
       sx={{
         flexShrink: 0,

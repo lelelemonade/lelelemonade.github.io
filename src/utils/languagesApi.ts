@@ -396,11 +396,65 @@ const SPEECH_LANG: Record<string, string> = {
   en: 'en-US',
 };
 
+const SPEECH_LANG_CANDIDATES: Record<string, string[]> = {
+  de: ['de-DE', 'de'],
+  ja: ['ja-JP', 'ja'],
+  en: ['en-US', 'en-GB', 'en'],
+};
+
+/** Apple/WebKit speech voices that read more naturally for short lemmas. */
+const VOICE_NAME_SCORE: Record<string, number> = {
+  samantha: 40,
+  alex: 38,
+  aaron: 36,
+  nicky: 34,
+  karen: 30,
+  daniel: 40,
+  anna: 38,
+  markus: 36,
+  kyoko: 40,
+  otoya: 38,
+};
+
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let speakSettleTimer: ReturnType<typeof setTimeout> | null = null;
+let iosSpeechWatchdog: ReturnType<typeof setInterval> | null = null;
 
 function normalizeVoiceLang(lang: string): string {
   return lang.replace(/_/g, '-').toLowerCase();
+}
+
+function speechLanguageKey(language: string): string {
+  const key = language.trim().toLowerCase();
+  if (key in SPEECH_LANG) return key;
+  if (key.startsWith('en')) return 'en';
+  if (key.startsWith('de')) return 'de';
+  if (key.startsWith('ja')) return 'ja';
+  return key.slice(0, 2);
+}
+
+function primarySpeechLang(language: string): string {
+  const key = speechLanguageKey(language);
+  return SPEECH_LANG[key] ?? 'en-US';
+}
+
+function speechLangCandidates(language: string): string[] {
+  const key = speechLanguageKey(language);
+  return SPEECH_LANG_CANDIDATES[key] ?? [primarySpeechLang(language)];
+}
+
+function isAppleSpeechWebKit(): boolean {
+  if (typeof navigator === 'undefined') return false;
+  const ua = navigator.userAgent;
+  const isIos =
+    /iP(?:hone|ad|od)/.test(ua) ||
+    (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isSafari =
+    /Safari\//.test(ua) &&
+    !/Chrome\//.test(ua) &&
+    !/Chromium\//.test(ua) &&
+    !/Edg\//.test(ua);
+  return isIos || isSafari;
 }
 
 function refreshVoices(): SpeechSynthesisVoice[] {
@@ -434,60 +488,129 @@ function ensureSpeechVoices(): void {
   poll();
 }
 
-function pickVoiceForLang(langTag: string): SpeechSynthesisVoice | undefined {
+function scoreVoiceForLanguage(
+  voice: SpeechSynthesisVoice,
+  language: string,
+  langTag: string,
+): number {
+  const norm = normalizeVoiceLang(voice.lang);
+  const wanted = normalizeVoiceLang(langTag);
+  const langPrefix = speechLanguageKey(language);
+  if (!norm.startsWith(langPrefix)) return -1;
+
+  let score = 0;
+  if (norm === wanted) score += 60;
+  else if (norm.startsWith(wanted.slice(0, 2))) score += 30;
+  if (voice.localService) score += 25;
+  if (langPrefix === 'en' && norm.startsWith('en-us')) score += 20;
+  if (langPrefix === 'de' && norm.startsWith('de-de')) score += 15;
+  if (langPrefix === 'ja' && norm.startsWith('ja-jp')) score += 15;
+
+  const name = voice.name.toLowerCase();
+  for (const [needle, bonus] of Object.entries(VOICE_NAME_SCORE)) {
+    if (name.includes(needle)) score += bonus;
+  }
+  if (/compact|low quality|bad/.test(name)) score -= 30;
+
+  return score;
+}
+
+function pickVoiceForLanguage(language: string): SpeechSynthesisVoice | undefined {
   const voices = refreshVoices();
   if (voices.length === 0) return undefined;
 
-  const wanted = normalizeVoiceLang(langTag);
-  const prefix = wanted.slice(0, 2);
+  let best: SpeechSynthesisVoice | undefined;
+  let bestScore = -1;
 
-  const exact =
-    voices.find((v) => normalizeVoiceLang(v.lang) === wanted) ??
-    voices.find((v) => normalizeVoiceLang(v.lang).startsWith(prefix));
+  for (const langTag of speechLangCandidates(language)) {
+    for (const voice of voices) {
+      const score = scoreVoiceForLanguage(voice, language, langTag);
+      if (score > bestScore) {
+        bestScore = score;
+        best = voice;
+      }
+    }
+  }
 
-  if (!exact) return undefined;
-
-  // Prefer a local voice when several match the same language.
-  const sameLang = voices.filter((v) =>
-    normalizeVoiceLang(v.lang).startsWith(prefix),
-  );
-  return sameLang.find((v) => v.localService) ?? exact;
+  return best;
 }
 
-function queueUtterance(text: string, langTag: string): void {
+function stopIosSpeechWatchdog(): void {
+  if (iosSpeechWatchdog !== null) {
+    clearInterval(iosSpeechWatchdog);
+    iosSpeechWatchdog = null;
+  }
+}
+
+function startIosSpeechWatchdog(utterance: SpeechSynthesisUtterance): void {
+  if (!isAppleSpeechWebKit()) return;
+  stopIosSpeechWatchdog();
   const synth = window.speechSynthesis;
+  iosSpeechWatchdog = window.setInterval(() => {
+    if (!synth.speaking && !synth.pending) {
+      stopIosSpeechWatchdog();
+      return;
+    }
+    synth.pause();
+    synth.resume();
+  }, 250);
+  const cleanup = () => stopIosSpeechWatchdog();
+  utterance.addEventListener('end', cleanup);
+  utterance.addEventListener('error', cleanup);
+}
+
+function primeSpeechInUserGesture(): void {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  const synth = window.speechSynthesis;
+  if (typeof synth.resume === 'function') synth.resume();
+  refreshVoices();
+}
+
+function queueUtterance(text: string, language: string): void {
+  const synth = window.speechSynthesis;
+  const langTag = primarySpeechLang(language);
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.lang = langTag;
-  const voice = pickVoiceForLang(langTag);
-  // iOS Safari ignores lang alone and keeps the English default unless voice is set.
-  if (voice) utterance.voice = voice;
+  utterance.rate = 1;
+  utterance.pitch = 1;
+  const voice = pickVoiceForLanguage(language);
+  // iOS Safari ignores lang alone and keeps the system default unless voice is set.
+  if (voice) {
+    utterance.voice = voice;
+    utterance.lang = voice.lang || langTag;
+  }
+  startIosSpeechWatchdog(utterance);
   synth.speak(utterance);
 }
 
 /**
  * Pronounce a lemma via the browser Web Speech API.
  * Hardened for iOS Safari: explicit voice selection, avoid cancel→speak races,
- * and keep the first speak() synchronous inside the user gesture.
+ * and keep speak() synchronous inside the user gesture (no deferred timers on WebKit).
  */
 export function speakLemma(lemma: string, language: string): void {
   if (typeof window === 'undefined' || !window.speechSynthesis) return;
   const text = lemma.replace(/\//g, '').trim();
   if (!text) return;
 
-  const langTag = SPEECH_LANG[language] ?? 'en-US';
   const synth = window.speechSynthesis;
+  primeSpeechInUserGesture();
 
   if (speakSettleTimer !== null) {
     clearTimeout(speakSettleTimer);
     speakSettleTimer = null;
   }
 
-  const run = () => queueUtterance(text, langTag);
+  const run = () => queueUtterance(text, language);
 
-  // cancel() then immediate speak() often drops the next utterance in WebKit.
-  // Only interrupt when something is already queued/playing, then settle briefly.
   if (synth.speaking || synth.pending) {
     synth.cancel();
+    stopIosSpeechWatchdog();
+    // Deferred speak() breaks Safari/iOS user activation; only delay on Chromium.
+    if (isAppleSpeechWebKit()) {
+      run();
+      return;
+    }
     speakSettleTimer = setTimeout(() => {
       speakSettleTimer = null;
       run();
