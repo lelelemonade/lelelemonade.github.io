@@ -14,7 +14,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: './index.html',
-        stickers: './stickers.html'
+        stickers: './stickers.html',
+        languages: './languages.html',
       }
     }
   }

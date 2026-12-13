@@ -1,0 +1,221 @@
+import { loadAdminSession } from './authService';
+
+const API_BASE = 'https://api.zhongli.dev';
+
+export type WordLanguage = 'de' | 'en' | 'ja';
+export type WordPos = 'verb' | 'noun' | 'adjective' | 'other';
+
+export interface Word {
+  id: string;
+  language: WordLanguage | string;
+  lemma: string;
+  pos: WordPos | string;
+  learned: boolean;
+  explanations_zh: string[];
+  metadata: Record<string, unknown>;
+  created_at: number;
+  updated_at: number;
+}
+
+export interface LinkedWord {
+  id: string;
+  language: string;
+  lemma: string;
+  pos: string;
+  learned: boolean;
+  direction: 'in' | 'out' | string;
+}
+
+export interface WordDetail {
+  id: string;
+  language: string;
+  lemma: string;
+  pos: string;
+  learned: boolean;
+  explanations_zh: string[];
+  metadata: Record<string, unknown>;
+  created_at: number;
+  updated_at: number;
+  links: LinkedWord[];
+}
+
+export interface LanguageStats {
+  languages: Record<
+    string,
+    {
+      total: number;
+      learned: number;
+      by_pos?: Record<string, { total: number; learned: number }>;
+    }
+  >;
+  side_learning?: Record<string, { status: string; note: string }>;
+}
+
+export interface WiktionaryResult {
+  lemma: string;
+  language: string;
+  definitions: unknown;
+  en_definitions: unknown;
+  examples: string[];
+  audio: string[];
+  candidates: Array<{ lemma: string; language: string; source: string }>;
+}
+
+function authHeaders(): HeadersInit {
+  const session = loadAdminSession();
+  if (!session) return { 'Content-Type': 'application/json' };
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${session.token}`,
+  };
+}
+
+async function parseJson<T>(response: Response): Promise<T> {
+  if (!response.ok) {
+    let message = `Request failed (${response.status})`;
+    try {
+      const body = (await response.json()) as { error?: string };
+      if (body.error) message = body.error;
+    } catch {
+      /* ignore */
+    }
+    throw new Error(message);
+  }
+  return (await response.json()) as T;
+}
+
+export async function fetchLanguageStats(): Promise<LanguageStats> {
+  const response = await fetch(`${API_BASE}/languages/stats`);
+  return parseJson(response);
+}
+
+export async function fetchWords(params: {
+  lang?: string;
+  q?: string;
+  pos?: string;
+  learned?: boolean;
+  cursor?: string;
+  limit?: number;
+}): Promise<{ words: Word[]; next_cursor: string | null }> {
+  const search = new URLSearchParams();
+  if (params.lang) search.set('lang', params.lang);
+  if (params.q) search.set('q', params.q);
+  if (params.pos) search.set('pos', params.pos);
+  if (params.learned === true) search.set('learned', '1');
+  if (params.learned === false) search.set('learned', '0');
+  if (params.cursor) search.set('cursor', params.cursor);
+  if (params.limit) search.set('limit', String(params.limit));
+  const response = await fetch(`${API_BASE}/languages/words?${search}`);
+  return parseJson(response);
+}
+
+function normalizeWordDetail(raw: WordDetail & { word?: Omit<WordDetail, 'links'>; links?: LinkedWord[] }): WordDetail {
+  if (raw.word) {
+    return { ...raw.word, links: raw.links ?? [] };
+  }
+  return { ...raw, links: raw.links ?? [] };
+}
+
+export async function fetchWord(id: string): Promise<WordDetail> {
+  const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}`);
+  return normalizeWordDetail(await parseJson(response));
+}
+
+export async function patchWord(
+  id: string,
+  body: Partial<{
+    lemma: string;
+    pos: string;
+    learned: boolean;
+    explanations_zh: string[];
+    metadata: Record<string, unknown>;
+  }>,
+): Promise<WordDetail> {
+  const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  return normalizeWordDetail(await parseJson(response));
+}
+
+export async function createWord(body: {
+  language: string;
+  lemma: string;
+  pos?: string;
+  learned?: boolean;
+  explanations_zh?: string[];
+  metadata?: Record<string, unknown>;
+  link_to?: string[];
+}): Promise<WordDetail> {
+  const response = await fetch(`${API_BASE}/languages/words`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  return normalizeWordDetail(await parseJson(response));
+}
+
+export async function createLink(body: {
+  from_word_id: string;
+  to_word_id: string;
+  relation?: string;
+}): Promise<void> {
+  const response = await fetch(`${API_BASE}/languages/links`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  await parseJson(response);
+}
+
+export async function deleteLink(body: {
+  from_word_id: string;
+  to_word_id: string;
+  relation?: string;
+}): Promise<void> {
+  const response = await fetch(`${API_BASE}/languages/links`, {
+    method: 'DELETE',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  });
+  await parseJson(response);
+}
+
+export async function importCsv(pos: string, csv: string): Promise<{
+  imported: number;
+  linked_en: number;
+  errors: string[];
+}> {
+  const response = await fetch(`${API_BASE}/languages/import`, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify({ pos, csv }),
+  });
+  return parseJson(response);
+}
+
+export async function fetchWiktionary(params: {
+  lemma: string;
+  lang?: string;
+  candidates?: boolean;
+}): Promise<WiktionaryResult> {
+  const search = new URLSearchParams();
+  search.set('lemma', params.lemma);
+  if (params.lang) search.set('lang', params.lang);
+  if (params.candidates) search.set('candidates', '1');
+  const response = await fetch(`${API_BASE}/languages/wiktionary?${search}`, {
+    headers: params.candidates ? authHeaders() : undefined,
+  });
+  return parseJson(response);
+}
+
+export function speakLemma(lemma: string, language: string): void {
+  if (typeof window === 'undefined' || !window.speechSynthesis) return;
+  const text = lemma.replace(/\//g, '');
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang =
+    language === 'de' ? 'de-DE' : language === 'ja' ? 'ja-JP' : language === 'en' ? 'en-US' : 'en-US';
+  window.speechSynthesis.cancel();
+  window.speechSynthesis.speak(utterance);
+}
