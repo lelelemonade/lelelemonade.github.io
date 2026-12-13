@@ -39,11 +39,12 @@ const StickersPage: React.FC = () => {
     loadStickers();
   }, []);
 
-  // Quiet passkey probe — no login UI; upload FAB only after success.
+  // Silent probe only (no QR / passkey sheet for visitors). Owner unlock:
+  // Shift+click the "Stickers" heading for an interactive platform prompt.
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const session = await tryPasskeyAdminLogin();
+      const session = await tryPasskeyAdminLogin({ interactive: false });
       if (!cancelled) {
         setCanWrite(!!session);
       }
@@ -52,6 +53,14 @@ const StickersPage: React.FC = () => {
       cancelled = true;
     };
   }, []);
+
+  const handleTitleClick = async (
+    event: React.MouseEvent<HTMLHeadingElement>,
+  ): Promise<void> => {
+    if (!event.shiftKey || canWrite) return;
+    const session = await tryPasskeyAdminLogin({ interactive: true });
+    setCanWrite(!!session);
+  };
 
   // Filter stickers based on search term
   useEffect(() => {
@@ -141,14 +150,17 @@ const StickersPage: React.FC = () => {
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.5 }}
       >
-        <Typography 
-          variant="h2" 
-          component="h1" 
+        <Typography
+          variant="h2"
+          component="h1"
           gutterBottom
-          sx={{ 
+          onClick={handleTitleClick}
+          sx={{
             mb: 1,
             fontWeight: 700,
             letterSpacing: '-0.022em',
+            cursor: canWrite ? 'default' : 'text',
+            userSelect: 'none',
           }}
         >
           Stickers
