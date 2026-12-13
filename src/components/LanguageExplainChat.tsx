@@ -14,10 +14,12 @@ import SendIcon from '@mui/icons-material/Send';
 import { Link as RouterLink } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
+  createLink,
   createWord,
   explainWord,
-  ExplainProposal,
   ExplainResult,
+  fetchWord,
+  patchWord,
 } from '../utils/languagesApi';
 import { appleSpring, pressScale } from '../utils/motion';
 
@@ -39,50 +41,147 @@ function newId(): string {
   return `t_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
 }
 
-async function addProposals(
-  proposals: ExplainProposal[],
-): Promise<{ created: number; linked: number; skipped: number }> {
-  const missing = proposals.filter((p) => !p.exists && p.lemma.trim());
-  if (missing.length === 0) {
-    return { created: 0, linked: 0, skipped: proposals.length };
+interface ExplainTarget {
+  language: string;
+  lemma: string;
+  pos: string;
+  explanations_zh?: string[];
+  note_zh?: string | null;
+  exists: boolean;
+  existing_id?: string | null;
+}
+
+function targetKey(language: string, lemma: string): string {
+  return `${language}:${lemma.trim().toLowerCase()}`;
+}
+
+function buildExplainTargets(result: ExplainResult): ExplainTarget[] {
+  const map = new Map<string, ExplainTarget>();
+  const add = (t: ExplainTarget) => {
+    const lemma = t.lemma.trim();
+    if (!lemma) return;
+    const key = targetKey(t.language, lemma);
+    if (!map.has(key)) {
+      map.set(key, { ...t, lemma, pos: t.pos || 'other' });
+    }
+  };
+
+  for (const p of result.proposals) {
+    add({
+      language: p.language,
+      lemma: p.lemma,
+      pos: p.pos || 'other',
+      explanations_zh: p.explanations_zh,
+      note_zh: p.note_zh,
+      exists: p.exists,
+      existing_id: p.existing_id,
+    });
   }
 
-  // German-first hub: create DE first, then EN/JA linked to it (or to each other).
-  const de = missing.find((p) => p.language === 'de');
-  const others = missing.filter((p) => p.language !== 'de');
+  for (const lang of ['en', 'ja'] as const) {
+    for (const a of result.alternatives?.[lang] ?? []) {
+      const match = result.proposals.find(
+        (p) =>
+          p.language === lang &&
+          p.lemma.trim().toLowerCase() === a.lemma.trim().toLowerCase(),
+      );
+      add({
+        language: lang,
+        lemma: a.lemma,
+        pos: a.pos || match?.pos || 'other',
+        explanations_zh: match?.explanations_zh,
+        note_zh: a.note_zh ?? match?.note_zh,
+        exists: match?.exists ?? false,
+        existing_id: match?.existing_id,
+      });
+    }
+  }
 
-  let hubId: string | null = null;
+  return [...map.values()];
+}
+
+async function addFromExplain(
+  result: ExplainResult,
+): Promise<{ created: number; linked: number; skipped: number; deId: string | null }> {
+  const targets = buildExplainTargets(result);
+  const deProposal = result.proposals.find((p) => p.language === 'de');
+  const deFromTargets = targets.find((t) => t.language === 'de');
+  const deTarget: ExplainTarget | undefined =
+    deFromTargets ??
+    (deProposal
+      ? {
+          language: 'de',
+          lemma: deProposal.lemma,
+          pos: deProposal.pos || 'other',
+          explanations_zh: deProposal.explanations_zh,
+          note_zh: deProposal.note_zh,
+          exists: deProposal.exists,
+          existing_id: deProposal.existing_id,
+        }
+      : undefined);
+  const sideTargets = targets.filter(
+    (t) => t.language === 'en' || t.language === 'ja',
+  );
+
+  if (!deTarget && sideTargets.length === 0) {
+    return { created: 0, linked: 0, skipped: targets.length, deId: null };
+  }
+
+  const lexicon = result.lexicon_zh ?? {};
+  const summaryGloss =
+    lexicon.summary?.trim() ||
+    result.explanation_zh.trim() ||
+    deTarget?.explanations_zh?.[0];
+
   let created = 0;
   let linked = 0;
-  const skipped = proposals.length - missing.length;
+  let skipped = 0;
 
-  if (de) {
-    const word = await createWord({
-      language: 'de',
-      lemma: de.lemma.trim(),
-      pos: de.pos || 'other',
-      explanations_zh: de.explanations_zh?.length ? de.explanations_zh : undefined,
-      learned: false,
-    });
-    hubId = word.id;
-    created += 1;
+  if (!deTarget) {
+    return { created, linked, skipped, deId: null };
   }
 
-  for (const p of others) {
-    const word = await createWord({
-      language: p.language,
-      lemma: p.lemma.trim(),
-      pos: p.pos || 'other',
-      explanations_zh: p.explanations_zh?.length ? p.explanations_zh : undefined,
-      learned: false,
-      link_to: hubId ? [hubId] : undefined,
+  const deWord = await createWord({
+    language: 'de',
+    lemma: deTarget.lemma.trim(),
+    pos: deTarget.pos || 'other',
+    explanations_zh: summaryGloss ? [summaryGloss] : deTarget.explanations_zh,
+    metadata: Object.keys(lexicon).length > 0 ? { lexicon_zh: lexicon } : undefined,
+    learned: false,
+  });
+  const deId = deWord.id;
+  if (!deTarget.exists) created += 1;
+  else skipped += 1;
+
+  if (Object.keys(lexicon).length > 0 || summaryGloss) {
+    const current = await fetchWord(deId);
+    await patchWord(deId, {
+      metadata: { ...current.metadata, lexicon_zh: lexicon },
+      explanations_zh: summaryGloss ? [summaryGloss] : undefined,
     });
-    created += 1;
-    if (hubId) linked += 1;
-    if (!hubId) hubId = word.id;
   }
 
-  return { created, linked, skipped };
+  for (const t of sideTargets) {
+    const note = t.note_zh?.trim();
+    const word = await createWord({
+      language: t.language,
+      lemma: t.lemma.trim(),
+      pos: t.pos || 'other',
+      explanations_zh: t.explanations_zh?.length ? t.explanations_zh : undefined,
+      learned: false,
+    });
+    if (!t.exists) created += 1;
+    else skipped += 1;
+
+    await createLink({
+      from_word_id: deId,
+      to_word_id: word.id,
+      metadata: note ? { note_zh: note } : undefined,
+    });
+    linked += 1;
+  }
+
+  return { created, linked, skipped, deId };
 }
 
 const LanguageExplainChat: React.FC = () => {
@@ -121,34 +220,34 @@ const LanguageExplainChat: React.FC = () => {
     }
   };
 
-  const handleAdd = async (turnId: string, proposals: ExplainProposal[]): Promise<void> => {
+  const handleAdd = async (turnId: string, result: ExplainResult): Promise<void> => {
     if (addingKey) return;
     setAddingKey(turnId);
     setBanner(null);
     try {
-      const { created, linked, skipped } = await addProposals(proposals);
+      const { created, linked, skipped, deId } = await addFromExplain(result);
       setBanner(
-        created > 0
-          ? `Added ${created} word${created === 1 ? '' : 's'}${linked ? ` (${linked} linked)` : ''}${skipped ? `; ${skipped} already in vocab` : ''}.`
+        created > 0 || linked > 0
+          ? `Added ${created} word${created === 1 ? '' : 's'}, ${linked} link${linked === 1 ? '' : 's'}${skipped ? ` (${skipped} already in vocab)` : ''}${deId ? '.' : '.'}`
           : skipped > 0
-            ? 'All proposals already exist in vocabulary.'
+            ? 'German headword and links already in vocabulary.'
             : 'Nothing to add.',
       );
       // Refresh existence flags locally after add.
       setTurns((prev) =>
         prev.map((t) => {
           if (t.id !== turnId || !t.result) return t;
+          const lemmas = new Set(
+            buildExplainTargets(t.result).map((x) => targetKey(x.language, x.lemma)),
+          );
           return {
             ...t,
             result: {
               ...t.result,
               proposals: t.result.proposals.map((p) =>
-                p.exists
-                  ? p
-                  : {
-                      ...p,
-                      exists: true,
-                    },
+                p.exists || lemmas.has(targetKey(p.language, p.lemma))
+                  ? { ...p, exists: true }
+                  : p,
               ),
             },
           };
@@ -167,8 +266,8 @@ const LanguageExplainChat: React.FC = () => {
         Vocabulary coach
       </Typography>
       <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, letterSpacing: 0 }}>
-        Type a Chinese word you know — get a Chinese explanation, DE/EN/JA alternatives, and
-        one-click proposals for missing vocabulary.
+        Type a Chinese word you know — get a Chinese dictionary-style gloss for the German
+        headword, EN/JA alternatives, and one-click save with multiple links.
       </Typography>
 
       {banner ? (
@@ -297,14 +396,11 @@ const LanguageExplainChat: React.FC = () => {
                           {...(prefersReducedMotion ? {} : pressScale)}
                           size="small"
                           variant="contained"
-                          disabled={
-                            addingKey === turn.id ||
-                            turn.result.proposals.every((p) => p.exists)
-                          }
-                          onClick={() => void handleAdd(turn.id, turn.result!.proposals)}
+                          disabled={addingKey === turn.id}
+                          onClick={() => void handleAdd(turn.id, turn.result!)}
                           transition={appleSpring.snappy}
                         >
-                          {addingKey === turn.id ? 'Adding…' : 'Add missing'}
+                          {addingKey === turn.id ? 'Adding…' : 'Add DE + links'}
                         </Button>
                       </Stack>
                       <Stack spacing={0.75}>
