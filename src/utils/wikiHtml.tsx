@@ -70,13 +70,61 @@ export const WikiHtml: React.FC<{
 export interface WikiExample {
   text: string;
   translation?: string;
+  /** Language of `text` for labels and TTS (`de` / `en` / `ja`). */
+  speechLang?: string;
 }
 
 export interface WikiSense {
   partOfSpeech?: string;
+  /** Wiktionary section language (lemma language), e.g. "German". */
   language?: string;
+  /** Language of the definition gloss for labels and TTS. */
+  speechLang: string;
   definitionHtml: string;
   examples: WikiExample[];
+}
+
+const DE_MARKERS = /[äöüßÄÖÜ]/;
+const DE_FUNCTION_WORDS =
+  /\b(der|die|das|und|ist|nicht|ein|eine|einer|einem|einen|ich|sie|wir|den|dem|des|mit|auf|für|von|zu|im|am|wurde|heute|es|auch|noch|nur|aber|oder|wenn|als|nach|bei|aus|über|unter|vor|durch)\b/i;
+const EN_FUNCTION_WORDS =
+  /\b(the|and|of|to|a|an|is|are|in|for|that|with|as|or|by|from)\b/i;
+const JA_KANA = /[\u3040-\u30ff]/;
+
+/** Map a Wiktionary language label or ISO code to a speech code. */
+export function normalizeSpeechLang(label: string | undefined, fallback: string): string {
+  if (!label) return fallback;
+  const lower = label.toLowerCase();
+  if (lower.startsWith('german') || lower === 'de') return 'de';
+  if (lower.startsWith('english') || lower === 'en') return 'en';
+  if (lower.startsWith('japanese') || lower === 'ja') return 'ja';
+  return fallback;
+}
+
+export function speechLangDisplay(code: string): string {
+  switch (normalizeSpeechLang(code, code)) {
+    case 'de':
+      return 'German';
+    case 'en':
+      return 'English';
+    case 'ja':
+      return 'Japanese';
+    default:
+      return code.toUpperCase();
+  }
+}
+
+/**
+ * Guess the language of Wiktionary glosses/examples.
+ * English-edition glosses of German lemmas are English; usage examples are usually the lemma language.
+ */
+export function detectSpeechLang(text: string, fallback: string): string {
+  const t = stripWikiTags(text);
+  if (!t) return fallback;
+  if (JA_KANA.test(t)) return 'ja';
+  if (DE_MARKERS.test(t) || DE_FUNCTION_WORDS.test(t)) return 'de';
+  if (EN_FUNCTION_WORDS.test(t)) return 'en';
+  return fallback;
 }
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -109,10 +157,15 @@ function collectParsedExamples(def: Record<string, unknown>): WikiExample[] {
   return out;
 }
 
-/** Flatten Wiktionary REST `page/definition` payloads into readable senses. */
+/**
+ * Flatten Wiktionary REST `page/definition` payloads into readable senses.
+ * `glossSpeechLang` is the edition language (en.wiktionary glosses are English even
+ * when the section language is German).
+ */
 export function extractWikiSenses(
   definitions: unknown,
   defaultLanguage?: string,
+  glossSpeechLang?: string,
 ): WikiSense[] {
   const root = asRecord(definitions);
   if (!root) return [];
@@ -127,16 +180,26 @@ export function extractWikiSenses(
         typeof sec.partOfSpeech === 'string' ? sec.partOfSpeech : undefined;
       const language =
         typeof sec.language === 'string' ? sec.language : defaultLanguage;
+      const glossFallback =
+        glossSpeechLang ?? normalizeSpeechLang(language, defaultLanguage ?? 'en');
       const defs = sec.definitions;
       if (!Array.isArray(defs)) continue;
       for (const def of defs) {
         const d = asRecord(def);
         if (!d || typeof d.definition !== 'string') continue;
+        const examples = collectParsedExamples(d).map((ex) => ({
+          ...ex,
+          speechLang: detectSpeechLang(
+            ex.text,
+            normalizeSpeechLang(language, glossFallback),
+          ),
+        }));
         senses.push({
           partOfSpeech,
           language,
+          speechLang: detectSpeechLang(d.definition, glossFallback),
           definitionHtml: d.definition,
-          examples: collectParsedExamples(d),
+          examples,
         });
       }
     }
@@ -146,16 +209,20 @@ export function extractWikiSenses(
 
 export function normalizeWikiExamples(
   examples: Array<string | WikiExample> | undefined,
+  fallbackLang?: string,
 ): WikiExample[] {
   if (!examples?.length) return [];
   const seen = new Set<string>();
   const out: WikiExample[] = [];
   for (const item of examples) {
     const row: WikiExample =
-      typeof item === 'string' ? { text: item } : { text: item.text, translation: item.translation };
+      typeof item === 'string'
+        ? { text: item }
+        : { text: item.text, translation: item.translation, speechLang: item.speechLang };
     const key = stripWikiTags(row.text).toLowerCase();
     if (!key || seen.has(key)) continue;
     seen.add(key);
+    row.speechLang = row.speechLang ?? detectSpeechLang(row.text, fallbackLang ?? 'en');
     out.push(row);
   }
   return out;
