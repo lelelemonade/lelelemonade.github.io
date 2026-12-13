@@ -12,13 +12,34 @@ import {
   Typography,
   Alert,
   CircularProgress,
+  LinearProgress,
+  Box,
 } from '@mui/material';
 import { importCsv } from '../utils/languagesApi';
+
+/** Keep each Worker invocation under D1 subrequest limits. */
+const BATCH_SIZE = 25;
 
 interface LanguageImportDialogProps {
   open: boolean;
   onClose: () => void;
   onImported: () => void;
+}
+
+function splitCsvBatches(csv: string, batchSize: number): string[] {
+  const lines = csv
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l.length > 0);
+  if (lines.length < 2) return [];
+  const header = lines[0];
+  const rows = lines.slice(1);
+  const batches: string[] = [];
+  for (let i = 0; i < rows.length; i += batchSize) {
+    const chunk = rows.slice(i, i + batchSize);
+    batches.push([header, ...chunk].join('\n'));
+  }
+  return batches;
 }
 
 const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
@@ -28,16 +49,24 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
 }) => {
   const [pos, setPos] = useState<'verb' | 'noun' | 'adjective'>('verb');
   const [csv, setCsv] = useState('');
+  const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [result, setResult] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleFile = async (file: File | null): Promise<void> => {
     if (!file) return;
     const text = await file.text();
+    const lines = text
+      .split(/\r?\n/)
+      .map((l) => l.trim())
+      .filter((l) => l.length > 0);
     setCsv(text);
+    setRowCount(Math.max(0, lines.length - 1));
     setResult(null);
     setError(null);
+    setProgress({ done: 0, total: 0 });
   };
 
   const handleImport = async (): Promise<void> => {
@@ -45,14 +74,44 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
       setError('Choose a CSV file first.');
       return;
     }
+    const batches = splitCsvBatches(csv, BATCH_SIZE);
+    if (batches.length === 0) {
+      setError('CSV must include a header and at least one row.');
+      return;
+    }
+
     setLoading(true);
     setError(null);
     setResult(null);
+    setProgress({ done: 0, total: batches.length });
+
+    let imported = 0;
+    let linkedEn = 0;
+    let overwritten = 0;
+    let warningCount = 0;
+    let truncated = false;
+
     try {
-      const res = await importCsv(pos, csv);
+      for (let i = 0; i < batches.length; i += 1) {
+        const res = await importCsv(pos, batches[i]);
+        imported += res.imported;
+        linkedEn += res.linked_en;
+        overwritten += res.overwritten ?? 0;
+        warningCount += res.errors?.length ?? 0;
+        setProgress({ done: i + 1, total: batches.length });
+        if (res.truncated) {
+          truncated = true;
+          break;
+        }
+      }
+
       setResult(
-        `Imported ${res.imported} German words, linked ${res.linked_en} English entries.` +
-          (res.errors.length ? ` ${res.errors.length} row warning(s).` : ''),
+        `Imported ${imported} German words` +
+          (overwritten ? ` (${overwritten} overwritten)` : '') +
+          `, linked ${linkedEn} English entries` +
+          ` across ${batches.length} batch(es).` +
+          (warningCount ? ` ${warningCount} row warning(s).` : '') +
+          (truncated ? ' Stopped early due to Worker limits — re-run to continue remaining rows.' : ''),
       );
       onImported();
     } catch (e) {
@@ -62,13 +121,17 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
     }
   };
 
+  const pct =
+    progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
+
   return (
-    <Dialog open={open} onClose={onClose} fullWidth maxWidth="sm">
+    <Dialog open={open} onClose={loading ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>Import German CSV</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          Export Verbs / Nouns / Adjectives from your sheet as CSV. English cells split on{' '}
-          <code>/</code> become linked EN cards; Chinese cells become explanation glosses only.
+          Export Verbs / Nouns / Adjectives from your sheet as CSV. Large files are split into
+          batches of {BATCH_SIZE}. Re-importing the same lemma overwrites metadata, glosses, and
+          English links.
         </Typography>
         <FormControl fullWidth size="small">
           <InputLabel id="import-pos-label">Part of speech</InputLabel>
@@ -76,6 +139,7 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
             labelId="import-pos-label"
             label="Part of speech"
             value={pos}
+            disabled={loading}
             onChange={(e) => setPos(e.target.value as typeof pos)}
           >
             <MenuItem value="verb">Verb</MenuItem>
@@ -83,7 +147,7 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
             <MenuItem value="adjective">Adjective</MenuItem>
           </Select>
         </FormControl>
-        <Button variant="outlined" component="label">
+        <Button variant="outlined" component="label" disabled={loading}>
           Choose CSV
           <input
             type="file"
@@ -94,21 +158,34 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
         </Button>
         {csv ? (
           <Typography variant="caption" color="text.secondary">
-            Loaded {csv.split('\n').filter(Boolean).length} lines
+            Loaded {rowCount} data rows
+            {rowCount > BATCH_SIZE
+              ? ` → ${Math.ceil(rowCount / BATCH_SIZE)} batches`
+              : ''}
           </Typography>
+        ) : null}
+        {loading ? (
+          <Box>
+            <Typography variant="body2" sx={{ mb: 0.75 }}>
+              Batch {progress.done} / {progress.total} ({pct}%)
+            </Typography>
+            <LinearProgress variant="determinate" value={pct} sx={{ height: 8, borderRadius: 4 }} />
+          </Box>
         ) : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
         {result ? <Alert severity="success">{result}</Alert> : null}
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Close</Button>
+        <Button onClick={onClose} disabled={loading}>
+          Close
+        </Button>
         <Button
           variant="contained"
           onClick={() => void handleImport()}
           disabled={loading || !csv}
           startIcon={loading ? <CircularProgress size={16} /> : undefined}
         >
-          Import
+          {loading ? 'Importing…' : 'Import'}
         </Button>
       </DialogActions>
     </Dialog>
