@@ -40,7 +40,7 @@ async function fetchCredentials(
 ): Promise<S3Credentials> {
   const response = await fetch(url, { method: 'POST', headers });
   if (!response.ok) {
-    throw new Error(`Failed to get S3 credentials (${response.status})`);
+    throw new Error(`Failed to get R2 credentials (${response.status})`);
   }
   return response.json();
 }

@@ -16,7 +16,7 @@ Personal site for **Zhongli** ([zhongli.dev](https://zhongli.dev)), deployed as 
 | Routing | `react-router-dom` v7 |
 | Animations | Framer Motion |
 | Markdown | `react-markdown`, `remark-gfm`, `rehype-raw` |
-| Stickers / uploads | AWS SDK v3 (S3) — see below |
+| Stickers / uploads | `@aws-sdk/client-s3` (+ presigner) against **Cloudflare R2** — see below |
 
 ## Commands
 
@@ -69,6 +69,8 @@ Both mount the same **`App`** and router tree; only bootstrap and SW behavior di
 
 ## Stickers and Cloudflare R2
 
+- Storage is **Cloudflare R2** (`storage-zhongli`), not Amazon S3. The browser still uses `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` because R2 speaks the S3 API; there is no Amazon AWS backend for stickers.
+- Creds API is the Cloudflare Worker in `api-zhongli` (`https://api.zhongli.dev`). No Lambda / STS.
 - `src/utils/s3Service.ts` fetches **read-only** temp credentials from `POST https://api.zhongli.dev/api-zhongli` for list/view, and **write** credentials from `POST https://api.zhongli.dev/write` only when an admin session exists.
 - `src/utils/authService.ts` silently probes for a local platform passkey on Stickers (`mediation: 'silent'`, `transports: ['internal']` only — never hybrid QR for visitors). Upload FAB shows only after success; session in `localStorage` (`zhongli_admin_session_v1`). Owner unlock without a session: **Shift+click** the Stickers heading (interactive, still no hybrid).
 - Passkey **public** verifier + session HMAC live as Worker/GitHub secrets in `api-zhongli` — never commit private keys or `SESSION_SECRET`.
