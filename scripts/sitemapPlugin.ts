@@ -64,7 +64,7 @@ function buildSitemapXml(lastmod: string | null): string {
 
   // HashRouter pages are not crawlable; only real HTML documents.
   // Omit changefreq/priority (ignored by Google/Bing).
-  // Omit lastmod on stickers.html — content is live S3, not versioned here.
+  // Omit lastmod on stickers.html — content is live R2, not versioned here.
   return `<?xml version="1.0" encoding="UTF-8"?>
 <!--
   HashRouter routes live behind # fragments crawlers ignore.
