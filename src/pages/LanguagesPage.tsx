@@ -43,6 +43,7 @@ import {
 import LanguageExplainChat from '../components/LanguageExplainChat';
 import LanguageImportDialog from '../components/LanguageImportDialog';
 import SpeakButton from '../components/SpeakButton';
+import UsageFloat from '../components/UsageFloat';
 import methodMarkdown from '../content/languages/method.md?raw';
 
 type LearnedFilter = 'unlearned' | 'learned' | 'both';
@@ -583,14 +584,17 @@ const LanguagesPage: React.FC = () => {
       )}
 
       {canWrite ? (
+        <>
+          <UsageFloat />
           <Fab
-          color="primary"
-          aria-label="Import CSV"
-          onClick={() => setImportOpen(true)}
-          sx={{ position: 'fixed', bottom: 24, right: 24 }}
-        >
-          <UploadIcon />
-        </Fab>
+            color="primary"
+            aria-label="Import CSV"
+            onClick={() => setImportOpen(true)}
+            sx={{ position: 'fixed', bottom: 24, right: 24 }}
+          >
+            <UploadIcon />
+          </Fab>
+        </>
       ) : null}
 
       <LanguageImportDialog
