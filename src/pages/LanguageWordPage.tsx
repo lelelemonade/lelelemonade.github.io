@@ -42,6 +42,7 @@ import {
   WikiHtml,
   extractWikiSenses,
   normalizeWikiExamples,
+  speechLangDisplay,
   stripWikiTags,
 } from '../utils/wikiHtml';
 import { rememberLanguagesHighlight } from '../utils/languagesListNav';
@@ -49,16 +50,6 @@ import SpeakButton from '../components/SpeakButton';
 import WordAuditSection from '../components/WordAuditSection';
 import LexiconZhBlock, { lexiconFromMetadata } from '../components/LexiconZhBlock';
 import type { WordLanguage } from '../utils/languagesApi';
-
-/** Map Wiktionary section language labels to speech codes. */
-function speechLangFromWiki(label: string | undefined, fallback: string): string {
-  if (!label) return fallback;
-  const lower = label.toLowerCase();
-  if (lower.startsWith('german') || lower === 'de') return 'de';
-  if (lower.startsWith('english') || lower === 'en') return 'en';
-  if (lower.startsWith('japanese') || lower === 'ja') return 'ja';
-  return fallback;
-}
 
 const LanguageWordPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -143,10 +134,10 @@ const LanguageWordPage: React.FC = () => {
 
       try {
         const senses = [
-          ...extractWikiSenses(result.en_definitions, 'English'),
-          ...extractWikiSenses(result.definitions, word.language),
+          ...extractWikiSenses(result.en_definitions, 'English', 'en'),
+          ...extractWikiSenses(result.definitions, word.language, word.language),
         ].slice(0, 8);
-        const examples = normalizeWikiExamples(result.examples).slice(0, 6);
+        const examples = normalizeWikiExamples(result.examples, word.language).slice(0, 6);
         const senseTexts = senses.map((s) => stripWikiTags(s.definitionHtml));
         const exampleTexts = examples.map((ex) => stripWikiTags(ex.text));
         const jobs: Array<{ kind: 'def' | 'ex'; index: number; text: string }> = [];
@@ -284,10 +275,10 @@ const LanguageWordPage: React.FC = () => {
   const lexiconZh =
     word.language === 'de' ? lexiconFromMetadata(word.metadata) : null;
   const wikiSenses = [
-    ...extractWikiSenses(wiki?.en_definitions, 'English'),
-    ...extractWikiSenses(wiki?.definitions, word.language),
+    ...extractWikiSenses(wiki?.en_definitions, 'English', 'en'),
+    ...extractWikiSenses(wiki?.definitions, word.language, word.language),
   ].slice(0, 8);
-  const wikiExamples = normalizeWikiExamples(wiki?.examples);
+  const wikiExamples = normalizeWikiExamples(wiki?.examples, word.language);
 
   return (
     <Container maxWidth="sm" sx={{ py: { xs: 3, md: 5 } }}>
@@ -531,12 +522,12 @@ const LanguageWordPage: React.FC = () => {
                 <Stack spacing={1.25} sx={{ mt: 0.5 }}>
                   {wikiSenses.map((sense, index) => {
                     const plain = stripWikiTags(sense.definitionHtml);
-                    const senseLang = speechLangFromWiki(sense.language, word.language);
+                    const langLabel = speechLangDisplay(sense.speechLang);
                     return (
                     <Box key={`${sense.definitionHtml}-${index}`}>
-                      {sense.partOfSpeech || sense.language ? (
+                      {sense.partOfSpeech || sense.speechLang ? (
                         <Typography variant="caption" color="text.secondary">
-                          {[sense.language, sense.partOfSpeech].filter(Boolean).join(' · ')}
+                          {[langLabel, sense.partOfSpeech].filter(Boolean).join(' · ')}
                         </Typography>
                       ) : null}
                       <Stack direction="row" spacing={0.5} alignItems="flex-start">
@@ -556,8 +547,8 @@ const LanguageWordPage: React.FC = () => {
                         />
                         <SpeakButton
                           text={plain}
-                          language={senseLang}
-                          label="Speak definition"
+                          language={sense.speechLang}
+                          label={`Speak definition in ${langLabel}`}
                         />
                       </Stack>
                       {zhDefs?.[index] ? (
@@ -584,11 +575,17 @@ const LanguageWordPage: React.FC = () => {
                 <List dense disablePadding>
                   {wikiExamples.slice(0, 6).map((ex, index) => {
                     const plain = stripWikiTags(ex.text);
+                    const exampleLang = ex.speechLang ?? word.language;
+                    const langLabel = speechLangDisplay(exampleLang);
                     return (
                     <ListItemText
                       key={ex.text}
                       primary={
-                        <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                        <Stack spacing={0.25}>
+                          <Typography variant="caption" color="text.secondary">
+                            {langLabel}
+                          </Typography>
+                          <Stack direction="row" spacing={0.5} alignItems="flex-start">
                           <WikiHtml
                             html={ex.text}
                             component="span"
@@ -602,9 +599,10 @@ const LanguageWordPage: React.FC = () => {
                           />
                           <SpeakButton
                             text={plain}
-                            language={word.language}
-                            label="Speak example"
+                            language={exampleLang}
+                            label={`Speak example in ${langLabel}`}
                           />
+                          </Stack>
                         </Stack>
                       }
                       secondary={
