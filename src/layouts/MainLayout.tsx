@@ -33,6 +33,7 @@ import {
 import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from '../hooks/useTheme';
 import { pageTransition } from '../utils/motion';
+import SpeechFailureDialog from '../components/SpeechFailureDialog';
 
 interface NavItem {
   name: string;
@@ -299,6 +300,7 @@ const MainLayout: React.FC = () => {
             </Typography>
           </Container>
         </Box>
+        <SpeechFailureDialog />
         <Zoom in={showScrollTop}>
           <Box
             role="presentation"

@@ -588,7 +588,74 @@ function primeSpeechInUserGesture(): void {
   refreshVoices();
 }
 
-function queueUtterance(text: string, language: string): void {
+const BENIGN_SPEECH_ERRORS = new Set(['canceled', 'interrupted']);
+const SPEECH_START_TIMEOUT_MS = 2500;
+let speakGeneration = 0;
+
+function formatThrown(error: unknown): string {
+  if (error instanceof Error) {
+    return `${error.name}: ${error.message}`;
+  }
+  if (typeof error === 'string') {
+    return error;
+  }
+  try {
+    return JSON.stringify(error);
+  } catch {
+    return String(error);
+  }
+}
+
+function formatSpeechDiagnostics(params: {
+  reason: string;
+  language: string;
+  utterance?: SpeechSynthesisUtterance;
+  event?: SpeechSynthesisErrorEvent;
+  thrown?: unknown;
+}): string {
+  const lines: string[] = [params.reason];
+  if (params.event) {
+    lines.push(`SpeechSynthesisErrorEvent.error: ${params.event.error || '(empty)'}`);
+    lines.push(`event.type: ${params.event.type}`);
+    if (typeof params.event.charIndex === 'number') {
+      lines.push(`event.charIndex: ${params.event.charIndex}`);
+    }
+    if (typeof params.event.elapsedTime === 'number') {
+      lines.push(`event.elapsedTime: ${params.event.elapsedTime}`);
+    }
+    const extra = params.event as SpeechSynthesisErrorEvent & { message?: string };
+    if (extra.message) lines.push(`event.message: ${extra.message}`);
+  }
+  if (params.thrown !== undefined) {
+    lines.push(`thrown: ${formatThrown(params.thrown)}`);
+  }
+  lines.push(`text: ${params.utterance?.text ?? '(n/a)'}`);
+  lines.push(`requested language: ${params.language}`);
+  lines.push(`utterance.lang: ${params.utterance?.lang ?? '(n/a)'}`);
+  const voice = params.utterance?.voice;
+  lines.push(
+    voice
+      ? `voice: ${voice.name} lang=${voice.lang} local=${String(voice.localService)} default=${String(voice.default)}`
+      : 'voice: (none — iOS often ignores lang unless a voice is set)',
+  );
+  const voices = refreshVoices();
+  const langs = [...new Set(voices.map((v) => v.lang || '(blank)'))].join(', ');
+  lines.push(`voices loaded: ${voices.length}${langs ? ` [${langs}]` : ''}`);
+  if (typeof window !== 'undefined' && window.speechSynthesis) {
+    const synth = window.speechSynthesis;
+    lines.push(
+      `synth: speaking=${String(synth.speaking)} pending=${String(synth.pending)} paused=${String(synth.paused)}`,
+    );
+  } else {
+    lines.push('synth: window.speechSynthesis is undefined');
+  }
+  if (typeof navigator !== 'undefined') {
+    lines.push(`userAgent: ${navigator.userAgent}`);
+  }
+  return lines.join('\n');
+}
+
+function queueUtterance(text: string, language: string, generation: number): Promise<void> {
   const synth = window.speechSynthesis;
   const langTag = primarySpeechLang(language);
   const utterance = new SpeechSynthesisUtterance(text);
@@ -601,20 +668,108 @@ function queueUtterance(text: string, language: string): void {
     utterance.voice = voice;
     utterance.lang = voice.lang || langTag;
   }
-  startIosSpeechWatchdog(utterance);
-  synth.speak(utterance);
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    let started = false;
+    let startTimer: number | null = null;
+
+    const finishOk = () => {
+      if (settled) return;
+      settled = true;
+      if (startTimer !== null) window.clearTimeout(startTimer);
+      resolve();
+    };
+
+    const finishFail = (message: string) => {
+      if (settled) return;
+      settled = true;
+      if (startTimer !== null) window.clearTimeout(startTimer);
+      reject(new Error(message));
+    };
+
+    utterance.addEventListener('start', () => {
+      started = true;
+      if (startTimer !== null) {
+        window.clearTimeout(startTimer);
+        startTimer = null;
+      }
+    });
+    utterance.addEventListener('end', finishOk);
+    utterance.addEventListener('error', (event) => {
+      if (generation !== speakGeneration) {
+        finishOk();
+        return;
+      }
+      const code = event.error;
+      if (BENIGN_SPEECH_ERRORS.has(code)) {
+        finishOk();
+        return;
+      }
+      finishFail(
+        formatSpeechDiagnostics({
+          reason: 'Web Speech API reported an error (SpeechSynthesisErrorEvent).',
+          language,
+          utterance,
+          event,
+        }),
+      );
+    });
+
+    startTimer = window.setTimeout(() => {
+      if (settled || started || generation !== speakGeneration) return;
+      // Audio is actually playing; wait for end/error instead of false-alarming.
+      if (synth.speaking) return;
+      finishFail(
+        formatSpeechDiagnostics({
+          reason: `No start/end/error event after ${SPEECH_START_TIMEOUT_MS}ms (browser did not fire SpeechSynthesisErrorEvent).`,
+          language,
+          utterance,
+        }),
+      );
+    }, SPEECH_START_TIMEOUT_MS);
+
+    startIosSpeechWatchdog(utterance);
+    try {
+      synth.speak(utterance);
+    } catch (thrown) {
+      stopIosSpeechWatchdog();
+      finishFail(
+        formatSpeechDiagnostics({
+          reason: 'speechSynthesis.speak() threw.',
+          language,
+          utterance,
+          thrown,
+        }),
+      );
+    }
+  });
 }
 
 /**
  * Pronounce a lemma via the browser Web Speech API.
  * Hardened for iOS Safari: explicit voice selection, avoid cancel→speak races,
  * and keep speak() synchronous inside the user gesture (no deferred timers on WebKit).
+ * Rejects with a diagnostic string when the browser reports (or silently fails) playback.
  */
-export function speakLemma(lemma: string, language: string): void {
-  if (typeof window === 'undefined' || !window.speechSynthesis) return;
+export function speakLemma(lemma: string, language: string): Promise<void> {
+  if (typeof window === 'undefined') {
+    return Promise.reject(new Error('window is undefined (not a browser).'));
+  }
+  if (!window.speechSynthesis) {
+    return Promise.reject(
+      new Error(
+        formatSpeechDiagnostics({
+          reason: 'window.speechSynthesis is undefined — this browser has no Web Speech API.',
+          language,
+        }),
+      ),
+    );
+  }
   const text = lemma.replace(/\//g, '').trim();
-  if (!text) return;
+  if (!text) return Promise.resolve();
 
+  const generation = ++speakGeneration;
   const synth = window.speechSynthesis;
   primeSpeechInUserGesture();
 
@@ -623,24 +778,26 @@ export function speakLemma(lemma: string, language: string): void {
     speakSettleTimer = null;
   }
 
-  const run = () => queueUtterance(text, language);
-
   if (synth.speaking || synth.pending) {
     synth.cancel();
     stopIosSpeechWatchdog();
     // Deferred speak() breaks Safari/iOS user activation; only delay on Chromium.
     if (isAppleSpeechWebKit()) {
-      run();
-      return;
+      return queueUtterance(text, language, generation);
     }
-    speakSettleTimer = setTimeout(() => {
-      speakSettleTimer = null;
-      run();
-    }, 120);
-    return;
+    return new Promise((resolve, reject) => {
+      speakSettleTimer = setTimeout(() => {
+        speakSettleTimer = null;
+        if (generation !== speakGeneration) {
+          resolve();
+          return;
+        }
+        queueUtterance(text, language, generation).then(resolve, reject);
+      }, 120);
+    });
   }
 
-  run();
+  return queueUtterance(text, language, generation);
 }
 
 if (typeof window !== 'undefined') {
