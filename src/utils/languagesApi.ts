@@ -221,6 +221,31 @@ export async function fetchWiktionary(params: {
   return parseJson(response);
 }
 
+export interface TranslateItem {
+  text: string;
+  translated: string;
+  from: string;
+  to: string;
+  cached: boolean;
+}
+
+export async function translateTexts(params: {
+  texts: string[];
+  from?: string;
+  to?: string;
+}): Promise<{ translations: TranslateItem[]; to: string }> {
+  const response = await fetch(`${API_BASE}/languages/translate`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      texts: params.texts,
+      from: params.from,
+      to: params.to ?? 'zh-Hans',
+    }),
+  });
+  return parseJson(response);
+}
+
 export function speakLemma(lemma: string, language: string): void {
   if (typeof window === 'undefined' || !window.speechSynthesis) return;
   const text = lemma.replace(/\//g, '');
