@@ -185,7 +185,9 @@ export async function deleteLink(body: {
 export async function importCsv(pos: string, csv: string): Promise<{
   imported: number;
   linked_en: number;
+  overwritten?: number;
   errors: string[];
+  truncated?: boolean;
 }> {
   const response = await fetch(`${API_BASE}/languages/import`, {
     method: 'POST',
