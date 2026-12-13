@@ -93,6 +93,15 @@ All mount the same **`App`** and router tree; only bootstrap and SW behavior dif
 
 Use `src/utils/motion.ts` (`appleSpring`, `pressScale`) instead of inventing new transition constants.
 
+## Feature workflow (required)
+
+For features/fixes that change the repo, follow the gated flow in [`.cursor/rules/feature-workflow.mdc`](./.cursor/rules/feature-workflow.mdc) (`alwaysApply: true`):
+
+1. **Clarify** unclear scope before any edits (prefer `AskQuestion`; else lettered options in chat).
+2. Work in a **separate git worktree** + branch; commit there.
+3. When finished, offer a **Create PR** confirmation and wait — only then push/`gh pr create`.
+4. After related PRs are merged, offer a **remove worktrees** confirmation; on yes, remove those worktrees/branches and return to the main checkout.
+
 ## Conventions for changes
 
 - Match existing **MUI + Framer** patterns and component structure in nearby files.
