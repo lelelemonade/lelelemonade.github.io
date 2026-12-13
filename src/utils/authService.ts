@@ -6,6 +6,15 @@ export interface AdminSession {
   expiresAt: number;
 }
 
+export interface PasskeyLoginOptions {
+  /**
+   * When false (default), uses mediation "silent" so browsers never show
+   * passkey / QR UI to visitors. When true (owner gesture), may show a
+   * platform biometric prompt — still no cross-device hybrid QR.
+   */
+  interactive?: boolean;
+}
+
 interface AssertionOptions {
   challenge: string;
   challengeToken: string;
@@ -84,9 +93,18 @@ export async function validateAdminSession(session: AdminSession): Promise<boole
 
 /**
  * Try existing device passkey for zhongli.dev.
- * If this browser has no matching credential, fails quietly (no login UI).
+ *
+ * Default (page load): mediation "silent" + transports "internal" only —
+ * no QR / security-key sheet for visitors (including Incognito).
+ *
+ * Interactive (owner gesture): may show a local biometric prompt; still
+ * excludes hybrid so Chrome does not offer "scan with phone".
  */
-export async function tryPasskeyAdminLogin(): Promise<AdminSession | null> {
+export async function tryPasskeyAdminLogin(
+  loginOptions: PasskeyLoginOptions = {},
+): Promise<AdminSession | null> {
+  const interactive = loginOptions.interactive === true;
+
   if (typeof window === 'undefined' || !window.PublicKeyCredential) {
     return null;
   }
@@ -114,18 +132,18 @@ export async function tryPasskeyAdminLogin(): Promise<AdminSession | null> {
         allowCredentials: options.allowCredentials.map((cred) => ({
           type: 'public-key' as const,
           id: base64UrlToBuffer(cred.id),
-          transports: cred.transports,
+          // Never advertise hybrid — that is what triggers the phone QR sheet.
+          transports: ['internal'],
         })),
         userVerification: options.userVerification,
-        timeout: options.timeout,
+        timeout: interactive ? options.timeout : 5_000,
       },
-      // Prefer quiet failure when no matching passkey exists.
-      mediation: 'optional',
+      mediation: interactive ? 'optional' : 'silent',
     });
     if (!result || result.type !== 'public-key') return null;
     credential = result as PublicKeyCredential;
   } catch {
-    // NotAllowedError / no credential / user dismissed — stay read-only.
+    // NotAllowedError / no local credential / silent mediation blocked UI.
     return null;
   }
 

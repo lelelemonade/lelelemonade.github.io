@@ -70,7 +70,7 @@ Both mount the same **`App`** and router tree; only bootstrap and SW behavior di
 ## Stickers and Cloudflare R2
 
 - `src/utils/s3Service.ts` fetches **read-only** temp credentials from `POST https://api.zhongli.dev/api-zhongli` for list/view, and **write** credentials from `POST https://api.zhongli.dev/write` only when an admin session exists.
-- `src/utils/authService.ts` quietly probes for a registered passkey on Stickers (no login button). Upload FAB shows only after `/auth/verify` succeeds; session lives in `localStorage` (`zhongli_admin_session_v1`).
+- `src/utils/authService.ts` silently probes for a local platform passkey on Stickers (`mediation: 'silent'`, `transports: ['internal']` only — never hybrid QR for visitors). Upload FAB shows only after success; session in `localStorage` (`zhongli_admin_session_v1`). Owner unlock without a session: **Shift+click** the Stickers heading (interactive, still no hybrid).
 - Passkey **public** verifier + session HMAC live as Worker/GitHub secrets in `api-zhongli` — never commit private keys or `SESSION_SECRET`.
 - When changing R2 or API behavior, keep error handling and caching behavior in `s3Service.ts` consistent with existing patterns.
 
