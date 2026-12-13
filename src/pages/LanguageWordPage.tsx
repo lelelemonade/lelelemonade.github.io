@@ -45,6 +45,7 @@ import {
 } from '../utils/wikiHtml';
 import { rememberLanguagesHighlight } from '../utils/languagesListNav';
 import SpeakButton from '../components/SpeakButton';
+import WordAuditSection from '../components/WordAuditSection';
 
 /** Map Wiktionary section language labels to speech codes. */
 function speechLangFromWiki(label: string | undefined, fallback: string): string {
@@ -618,6 +619,10 @@ const LanguageWordPage: React.FC = () => {
             Wiktionary unavailable for this entry.
           </Typography>
         )}
+
+        {canWrite ? (
+          <WordAuditSection word={word} onWordUpdated={setWord} />
+        ) : null}
       </Box>
     </Container>
   );
