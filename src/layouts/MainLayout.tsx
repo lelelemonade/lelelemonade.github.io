@@ -25,6 +25,7 @@ import {
   Newspaper as NewsIcon, 
   EmojiEmotions as StickerIcon,
   Apps as GalleryIcon,
+  Translate as TranslateIcon,
   DarkMode as DarkModeIcon, 
   LightMode as LightModeIcon,
   KeyboardArrowUp as KeyboardArrowUpIcon
@@ -44,6 +45,7 @@ const navItems: NavItem[] = [
   { name: 'Blog', path: '/blog', icon: <ArticleIcon fontSize="small" /> },
   { name: 'News', path: '/news', icon: <NewsIcon fontSize="small" /> },
   { name: 'Stickers', path: '/stickers', icon: <StickerIcon fontSize="small" /> },
+  { name: 'Languages', path: '/languages', icon: <TranslateIcon fontSize="small" /> },
   { name: 'Gallery', path: '/gallery', icon: <GalleryIcon fontSize="small" /> },
 ];
 

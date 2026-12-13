@@ -34,18 +34,21 @@ CI uses **Node 24** and `pnpm install --frozen-lockfile` (see `.github/workflows
 
 ## Entry points and layouts
 
-Vite is configured with **two HTML entry points** (`vite.config.ts` → `rollupOptions.input`):
+Vite is configured with **three HTML entry points** (`vite.config.ts` → `rollupOptions.input`):
 
 1. **`index.html`** → `src/main.tsx`, root `#root`. Full site; **service workers are unregistered** on load (see `main.tsx`).
 2. **`stickers.html`** → `src/stickers-main.tsx`, root `#stickers-root`. On load, empty hash is forced to `#/stickers`. **Registers** `stickers-sw.js` for PWA-style behavior.
+3. **`languages.html`** → `src/languages-main.tsx`, root `#languages-root`. On load, empty hash is forced to `#/languages`. **Registers** `languages-sw.js` for PWA-style behavior.
 
-Both mount the same **`App`** and router tree; only bootstrap and SW behavior differ.
+All mount the same **`App`** and router tree; only bootstrap and SW behavior differ.
 
 ## Source map (where to edit)
 
 | Path | Role |
 |------|------|
-| `src/App.tsx` | Route table: `/`, `blog`, `blog/:id`, `news`, `news/:id`, `stickers`, `gallery`, catch-all |
+| `src/App.tsx` | Route table: `/`, `blog`, `blog/:id`, `news`, `news/:id`, `stickers`, `languages`, `languages/:id`, `gallery`, catch-all |
+| `src/utils/languagesApi.ts` | Languages D1 API client (`api.zhongli.dev/languages/*`) |
+| `src/content/languages/` | Static “how I learn” method markdown |
 | `src/layouts/MainLayout.tsx` | Shared chrome around pages |
 | `src/pages/*.tsx` | Page components |
 | `src/components/*.tsx` | Reusable UI (e.g. `MarkdownRenderer`, `StickerCard`, `UploadDialog`) |

@@ -8,6 +8,8 @@ import NewsPage from './pages/NewsPage';
 import NewsPostPage from './pages/NewsPostPage';
 import StickersPage from './pages/StickersPage';
 import GalleryPage from './pages/GalleryPage';
+import LanguagesPage from './pages/LanguagesPage';
+import LanguageWordPage from './pages/LanguageWordPage';
 import NotFoundPage from './pages/NotFoundPage';
 
 const App: React.FC = () => {
@@ -22,6 +24,8 @@ const App: React.FC = () => {
           <Route path="news/:id" element={<NewsPostPage />} />
           <Route path="stickers" element={<StickersPage />} />
           <Route path="gallery" element={<GalleryPage />} />
+          <Route path="languages" element={<LanguagesPage />} />
+          <Route path="languages/:id" element={<LanguageWordPage />} />
           <Route path="*" element={<NotFoundPage />} />
         </Route>
       </Routes>
