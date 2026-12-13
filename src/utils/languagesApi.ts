@@ -214,6 +214,7 @@ export async function createWord(body: {
   learned?: boolean;
   explanations_zh?: string[];
   metadata?: Record<string, unknown>;
+  frequency_rank?: number | null;
   link_to?: string[];
 }): Promise<WordDetail> {
   const response = await fetch(`${API_BASE}/languages/words`, {
@@ -343,6 +344,47 @@ export async function explainWord(message: string): Promise<ExplainResult> {
     method: 'POST',
     headers: requireAuthHeaders(),
     body: JSON.stringify({ message }),
+  });
+  return parseJson(response);
+}
+
+export interface ProposedLink {
+  language: string;
+  lemma: string;
+  pos: string;
+  explanations_zh: string[];
+}
+
+export interface ExistingWordHit {
+  id: string;
+  language: string;
+  lemma: string;
+  pos: string;
+}
+
+/** Draft for a word that is not saved until the owner approves it. */
+export interface WordProposal {
+  language: WordLanguage | string;
+  lemma: string;
+  pos: string;
+  explanations_zh: string[];
+  frequency_rank: number | null;
+  metadata: Record<string, unknown>;
+  links: ProposedLink[];
+  existing: ExistingWordHit[];
+}
+
+/** Fill in gloss, frequency, part of speech, and related lemmas. Does not write. */
+export async function proposeWord(body: {
+  text: string;
+  language?: WordLanguage;
+}): Promise<WordProposal> {
+  const payload: { text: string; language?: WordLanguage } = { text: body.text };
+  if (body.language) payload.language = body.language;
+  const response = await fetch(`${API_BASE}/languages/words/propose`, {
+    method: 'POST',
+    headers: requireAuthHeaders(),
+    body: JSON.stringify(payload),
   });
   return parseJson(response);
 }
