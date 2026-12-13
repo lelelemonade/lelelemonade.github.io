@@ -352,14 +352,20 @@ export interface ExplainResult {
   };
   proposals: ExplainProposal[];
   model: string;
+  source?: 'llm' | 'azure_fallback' | string;
+  timings?: { llm_ms: number; azure_ms: number };
 }
 
-/** Workers AI + Azure vocabulary coach (admin only). */
-export async function explainWord(message: string): Promise<ExplainResult> {
+/** Workers AI vocabulary coach (admin only). */
+export async function explainWord(
+  message: string,
+  signal?: AbortSignal,
+): Promise<ExplainResult> {
   const response = await fetch(`${API_BASE}/languages/explain`, {
     method: 'POST',
     headers: requireAuthHeaders(),
     body: JSON.stringify({ message }),
+    signal,
   });
   return parseJson(response);
 }
