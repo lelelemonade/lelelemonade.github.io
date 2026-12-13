@@ -58,8 +58,6 @@ const LanguageWordPage: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const [linkLemma, setLinkLemma] = useState('');
   const [busy, setBusy] = useState(false);
-  const [showZh, setShowZh] = useState(false);
-  const [zhBusy, setZhBusy] = useState(false);
   const [zhDefs, setZhDefs] = useState<string[] | null>(null);
   const [zhExamples, setZhExamples] = useState<string[] | null>(null);
 
@@ -97,20 +95,66 @@ const LanguageWordPage: React.FC = () => {
     let cancelled = false;
     (async () => {
       setWikiLoading(true);
-      setShowZh(false);
       setZhDefs(null);
       setZhExamples(null);
+      let result: WiktionaryResult | null = null;
       try {
-        const result = await fetchWiktionary({
+        result = await fetchWiktionary({
           lemma: word.lemma,
           lang: word.language,
           candidates: canWrite && word.language === 'de',
         });
-        if (!cancelled) setWiki(result);
       } catch {
-        if (!cancelled) setWiki(null);
-      } finally {
-        if (!cancelled) setWikiLoading(false);
+        if (!cancelled) {
+          setWiki(null);
+          setWikiLoading(false);
+        }
+        return;
+      }
+      if (cancelled) return;
+      setWiki(result);
+      setWikiLoading(false);
+
+      try {
+        const senses = [
+          ...extractWikiSenses(result.en_definitions),
+          ...extractWikiSenses(result.definitions),
+        ].slice(0, 8);
+        const examples = normalizeWikiExamples(result.examples).slice(0, 6);
+        const senseTexts = senses.map((s) => stripWikiTags(s.definitionHtml));
+        const exampleTexts = examples.map((ex) => stripWikiTags(ex.text));
+        const jobs: Array<{ kind: 'def' | 'ex'; index: number; text: string }> = [];
+        senseTexts.forEach((text, index) => {
+          if (text) jobs.push({ kind: 'def', index, text });
+        });
+        exampleTexts.forEach((text, index) => {
+          if (text) jobs.push({ kind: 'ex', index, text });
+        });
+
+        const nextDefs = senseTexts.map(() => '');
+        const nextExamples = exampleTexts.map(() => '');
+        if (jobs.length > 0) {
+          // Omit `from` so Azure auto-detects (EN glosses of DE lemmas are common).
+          const { translations } = await translateTexts({
+            texts: jobs.map((j) => j.text),
+          });
+          if (cancelled) return;
+          jobs.forEach((job, i) => {
+            const translated = translations[i]?.translated ?? '';
+            if (job.kind === 'def') nextDefs[job.index] = translated;
+            else nextExamples[job.index] = translated;
+          });
+        }
+        if (!cancelled) {
+          setZhDefs(nextDefs);
+          setZhExamples(nextExamples);
+        }
+      } catch {
+        // Wiktionary still shows; Chinese lines stay absent.
+        if (!cancelled) {
+          setZhDefs(null);
+          setZhExamples(null);
+        }
       }
     })();
     return () => {
@@ -183,49 +227,6 @@ const LanguageWordPage: React.FC = () => {
       setError(e instanceof Error ? e.message : 'Link failed');
     } finally {
       setBusy(false);
-    }
-  };
-
-  const loadChineseTranslations = async (): Promise<void> => {
-    if (!word || !wiki) return;
-    if (showZh) {
-      setShowZh(false);
-      return;
-    }
-    if (zhDefs) {
-      setShowZh(true);
-      return;
-    }
-    setZhBusy(true);
-    setError(null);
-    try {
-      const senses = [
-        ...extractWikiSenses(wiki.en_definitions),
-        ...extractWikiSenses(wiki.definitions),
-      ].slice(0, 8);
-      const examples = normalizeWikiExamples(wiki.examples).slice(0, 6);
-      const senseTexts = senses.map((s) => stripWikiTags(s.definitionHtml));
-      const exampleTexts = examples.map((ex) => stripWikiTags(ex.text));
-      const from =
-        word.language === 'de' || word.language === 'en' || word.language === 'ja'
-          ? word.language
-          : undefined;
-      const batch = [...senseTexts, ...exampleTexts].filter((t) => t.length > 0);
-      if (batch.length === 0) {
-        setZhDefs([]);
-        setZhExamples([]);
-        setShowZh(true);
-        return;
-      }
-      const { translations } = await translateTexts({ texts: batch, from });
-      const byText = new Map(translations.map((t) => [t.text, t.translated]));
-      setZhDefs(senseTexts.map((t) => byText.get(t) ?? ''));
-      setZhExamples(exampleTexts.map((t) => byText.get(t) ?? ''));
-      setShowZh(true);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Translation failed');
-    } finally {
-      setZhBusy(false);
     }
   };
 
@@ -430,28 +431,9 @@ const LanguageWordPage: React.FC = () => {
 
         <Divider sx={{ my: 3 }} />
 
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: 'center', justifyContent: 'space-between', mb: 1 }}
-        >
-          <Typography variant="h6" sx={{ letterSpacing: '-0.02em' }}>
-            Wiktionary
-          </Typography>
-          {wiki && (wikiSenses.length > 0 || wikiExamples.length > 0) ? (
-            <Button
-              size="small"
-              variant={showZh ? 'contained' : 'outlined'}
-              disabled={zhBusy || wikiLoading}
-              onClick={() => void loadChineseTranslations()}
-              component={motion.button}
-              {...(prefersReducedMotion ? {} : pressScale)}
-              startIcon={zhBusy ? <CircularProgress size={14} color="inherit" /> : undefined}
-            >
-              {showZh ? '中文 · on' : '中文'}
-            </Button>
-          ) : null}
-        </Stack>
+        <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
+          Wiktionary
+        </Typography>
         {wikiLoading ? (
           <CircularProgress size={22} />
         ) : wiki ? (
@@ -481,7 +463,7 @@ const LanguageWordPage: React.FC = () => {
                           '& em': { fontStyle: 'italic' },
                         }}
                       />
-                      {showZh && zhDefs?.[index] ? (
+                      {zhDefs?.[index] ? (
                         <Typography
                           variant="body2"
                           color="text.secondary"
@@ -530,7 +512,7 @@ const LanguageWordPage: React.FC = () => {
                               }}
                             />
                           ) : null}
-                          {showZh && zhExamples?.[index] ? (
+                          {zhExamples?.[index] ? (
                             <Typography
                               component="span"
                               variant="caption"
