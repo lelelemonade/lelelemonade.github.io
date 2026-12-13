@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useState } from 'react';
-import { Link as RouterLink } from 'react-router-dom';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Link as RouterLink, useNavigate } from 'react-router-dom';
 import {
   Box,
   Typography,
@@ -37,6 +37,42 @@ import { appleSpring, fadeUp } from '../utils/motion';
 import LanguageImportDialog from '../components/LanguageImportDialog';
 import methodMarkdown from '../content/languages/method.md?raw';
 
+type LearnedFilter = 'unlearned' | 'learned' | 'both';
+
+const LIST_STATE_KEY = 'languages_list_state_v1';
+const LIST_SCROLL_KEY = 'languages_list_scroll_v1';
+
+interface ListState {
+  lang: 'de' | 'en';
+  searchTerm: string;
+  pos: string | null;
+  learnedFilter: LearnedFilter;
+}
+
+function loadListState(): ListState {
+  try {
+    const raw = sessionStorage.getItem(LIST_STATE_KEY);
+    if (!raw) {
+      return { lang: 'de', searchTerm: '', pos: null, learnedFilter: 'unlearned' };
+    }
+    const parsed = JSON.parse(raw) as Partial<ListState>;
+    const learnedFilter: LearnedFilter =
+      parsed.learnedFilter === 'learned' ||
+      parsed.learnedFilter === 'both' ||
+      parsed.learnedFilter === 'unlearned'
+        ? parsed.learnedFilter
+        : 'unlearned';
+    return {
+      lang: parsed.lang === 'en' ? 'en' : 'de',
+      searchTerm: typeof parsed.searchTerm === 'string' ? parsed.searchTerm : '',
+      pos: typeof parsed.pos === 'string' ? parsed.pos : null,
+      learnedFilter,
+    };
+  } catch {
+    return { lang: 'de', searchTerm: '', pos: null, learnedFilter: 'unlearned' };
+  }
+}
+
 function stripFrontmatter(raw: string): string {
   if (!raw.startsWith('---')) return raw;
   const end = raw.indexOf('---', 3);
@@ -46,18 +82,43 @@ function stripFrontmatter(raw: string): string {
 
 const LanguagesPage: React.FC = () => {
   const prefersReducedMotion = useReducedMotion();
+  const navigate = useNavigate();
+  const initial = useRef(loadListState()).current;
+  const pendingScroll = useRef<number | null>(null);
   const [stats, setStats] = useState<LanguageStats | null>(null);
   const [words, setWords] = useState<Word[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchTerm, setSearchTerm] = useState('');
-  const [pos, setPos] = useState<string | null>(null);
-  const [lang, setLang] = useState<'de' | 'en'>('de');
+  const [searchTerm, setSearchTerm] = useState(initial.searchTerm);
+  const [pos, setPos] = useState<string | null>(initial.pos);
+  const [lang, setLang] = useState<'de' | 'en'>(initial.lang);
+  const [learnedFilter, setLearnedFilter] = useState<LearnedFilter>(initial.learnedFilter);
   const [canWrite, setCanWrite] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [notification, setNotification] = useState<{
     message: string;
     severity: 'success' | 'error';
   } | null>(null);
+
+  useEffect(() => {
+    try {
+      const y = sessionStorage.getItem(LIST_SCROLL_KEY);
+      if (y != null) {
+        pendingScroll.current = Number(y);
+        sessionStorage.removeItem(LIST_SCROLL_KEY);
+      }
+    } catch {
+      /* ignore */
+    }
+  }, []);
+
+  useEffect(() => {
+    try {
+      const state: ListState = { lang, searchTerm, pos, learnedFilter };
+      sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify(state));
+    } catch {
+      /* ignore */
+    }
+  }, [lang, searchTerm, pos, learnedFilter]);
 
   useEffect(() => {
     let cancelled = false;
@@ -73,13 +134,16 @@ const LanguagesPage: React.FC = () => {
   const load = useCallback(async () => {
     setLoading(true);
     try {
+      const learned =
+        learnedFilter === 'unlearned' ? false : learnedFilter === 'learned' ? true : undefined;
       const [s, list] = await Promise.all([
         fetchLanguageStats(),
         fetchWords({
           lang,
           q: searchTerm.trim() || undefined,
           pos: pos || undefined,
-          limit: 100,
+          learned,
+          limit: 200,
         }),
       ]);
       setStats(s);
@@ -92,7 +156,7 @@ const LanguagesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [lang, pos, searchTerm]);
+  }, [lang, pos, searchTerm, learnedFilter]);
 
   useEffect(() => {
     const t = window.setTimeout(() => {
@@ -100,6 +164,22 @@ const LanguagesPage: React.FC = () => {
     }, 200);
     return () => window.clearTimeout(t);
   }, [load]);
+
+  useLayoutEffect(() => {
+    if (loading || pendingScroll.current == null) return;
+    const y = pendingScroll.current;
+    pendingScroll.current = null;
+    window.scrollTo({ top: y, behavior: 'auto' });
+  }, [loading, words]);
+
+  const openWord = (wordId: string): void => {
+    try {
+      sessionStorage.setItem(LIST_SCROLL_KEY, String(window.scrollY));
+    } catch {
+      /* ignore */
+    }
+    void navigate(`/languages/${wordId}`);
+  };
 
   const handleTitleClick = async (
     event: React.MouseEvent<HTMLHeadingElement>,
@@ -202,35 +282,49 @@ const LanguagesPage: React.FC = () => {
         </Box>
       </Box>
 
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={1.5}
-        alignItems={{ sm: 'center' }}
-        sx={{ mb: 2 }}
-      >
-        <TextField
-          fullWidth
-          size="small"
-          placeholder={`Search ${lang === 'de' ? 'German' : 'English'} words…`}
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
-              </InputAdornment>
-            ),
-          }}
-        />
+      <Stack spacing={1.5} sx={{ mb: 2 }}>
+        <Stack
+          direction={{ xs: 'column', sm: 'row' }}
+          spacing={1.5}
+          alignItems={{ sm: 'center' }}
+        >
+          <TextField
+            fullWidth
+            size="small"
+            placeholder={`Search ${lang === 'de' ? 'German' : 'English'} words…`}
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            InputProps={{
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+            }}
+          />
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={pos}
+            onChange={(_, v) => setPos(v)}
+          >
+            <ToggleButton value="verb">Verb</ToggleButton>
+            <ToggleButton value="noun">Noun</ToggleButton>
+            <ToggleButton value="adjective">Adj</ToggleButton>
+          </ToggleButtonGroup>
+        </Stack>
         <ToggleButtonGroup
           exclusive
           size="small"
-          value={pos}
-          onChange={(_, v) => setPos(v)}
+          value={learnedFilter}
+          onChange={(_, v: LearnedFilter | null) => {
+            if (v) setLearnedFilter(v);
+          }}
+          aria-label="Learned filter"
         >
-          <ToggleButton value="verb">Verb</ToggleButton>
-          <ToggleButton value="noun">Noun</ToggleButton>
-          <ToggleButton value="adjective">Adj</ToggleButton>
+          <ToggleButton value="unlearned">Unlearned</ToggleButton>
+          <ToggleButton value="learned">Learned</ToggleButton>
+          <ToggleButton value="both">Both</ToggleButton>
         </ToggleButtonGroup>
       </Stack>
 
@@ -255,6 +349,10 @@ const LanguagesPage: React.FC = () => {
               <CardActionArea
                 component={RouterLink}
                 to={`/languages/${word.id}`}
+                onClick={(e) => {
+                  e.preventDefault();
+                  openWord(word.id);
+                }}
               >
                 <CardContent
                   sx={{
