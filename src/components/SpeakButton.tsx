@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import IconButton from '@mui/material/IconButton';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import { motion, useReducedMotion } from 'framer-motion';
-import { speakLemma } from '../utils/languagesApi';
+import { shouldSpeakOnPointerDown, speakLemma } from '../utils/languagesApi';
 import { pressScale } from '../utils/motion';
 import { showSpeechFailure } from '../utils/speechFailure';
 
@@ -30,8 +30,9 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
   if (!trimmed) return null;
 
   const triggerSpeak = (e: React.SyntheticEvent) => {
-    e.preventDefault();
     e.stopPropagation();
+    // preventDefault on the activating click can drop iOS user activation for TTS.
+    if (shouldSpeakOnPointerDown()) e.preventDefault();
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (now - lastSpeakAtRef.current < 400) return;
     lastSpeakAtRef.current = now;
@@ -48,6 +49,8 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
       {...(prefersReducedMotion ? {} : pressScale)}
       onPointerDown={(e) => {
         if (e.pointerType === 'mouse' && e.button !== 0) return;
+        // iOS Web Speech ignores speak() outside click; pressScale still runs.
+        if (!shouldSpeakOnPointerDown()) return;
         spokeFromPointerRef.current = true;
         triggerSpeak(e);
       }}

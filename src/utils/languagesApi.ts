@@ -441,6 +441,8 @@ const VOICE_NAME_SCORE: Record<string, number> = {
 let cachedVoices: SpeechSynthesisVoice[] = [];
 let speakSettleTimer: ReturnType<typeof setTimeout> | null = null;
 let iosSpeechWatchdog: ReturnType<typeof setInterval> | null = null;
+/** iOS GC-collects local SpeechSynthesisUtterance refs before playback starts. */
+let activeUtterance: SpeechSynthesisUtterance | null = null;
 
 function normalizeVoiceLang(lang: string): string {
   return lang.replace(/_/g, '-').toLowerCase();
@@ -477,6 +479,14 @@ function isAppleSpeechWebKit(): boolean {
     !/Chromium\//.test(ua) &&
     !/Edg\//.test(ua);
   return isIos || isSafari;
+}
+
+/**
+ * iOS Safari often ignores speak() on pointerdown (no user activation for Web Speech).
+ * Visual press feedback can still run on pointerdown; queue audio on click.
+ */
+export function shouldSpeakOnPointerDown(): boolean {
+  return !isAppleSpeechWebKit();
 }
 
 function refreshVoices(): SpeechSynthesisVoice[] {
@@ -532,7 +542,17 @@ function scoreVoiceForLanguage(
   for (const [needle, bonus] of Object.entries(VOICE_NAME_SCORE)) {
     if (name.includes(needle)) score += bonus;
   }
-  if (/compact|low quality|bad/.test(name)) score -= 30;
+  if (/low quality|bad/.test(name)) score -= 30;
+
+  // Enhanced/Siri voices show up in getVoices() on iOS 16+ but speak() is a
+  // silent no-op (no start/end/error). Compact voices actually play.
+  if (isAppleSpeechWebKit()) {
+    if (/compact/.test(name)) score += 45;
+    if (/siri|premium|enhanced|neural|novelty/.test(name)) score -= 50;
+    if (voice.default) score -= 20;
+  } else if (/compact/.test(name)) {
+    score -= 30;
+  }
 
   return score;
 }
@@ -662,12 +682,22 @@ function queueUtterance(text: string, language: string, generation: number): Pro
   utterance.lang = langTag;
   utterance.rate = 1;
   utterance.pitch = 1;
+  utterance.volume = 1;
   const voice = pickVoiceForLanguage(language);
-  // iOS Safari ignores lang alone and keeps the system default unless voice is set.
-  if (voice) {
+  // iOS Safari ignores lang alone unless a voice is set — but default/Siri
+  // voices (e.g. Anna) list successfully and then never start. Prefer compact;
+  // if that is all we have, leave voice unset rather than bind the Siri one.
+  const appleUnusableDefault =
+    isAppleSpeechWebKit() &&
+    !!voice &&
+    voice.default &&
+    !/compact/i.test(voice.name);
+  if (voice && !appleUnusableDefault) {
     utterance.voice = voice;
     utterance.lang = voice.lang || langTag;
   }
+
+  activeUtterance = utterance;
 
   return new Promise((resolve, reject) => {
     let settled = false;
@@ -688,15 +718,15 @@ function queueUtterance(text: string, language: string, generation: number): Pro
       reject(new Error(message));
     };
 
-    utterance.addEventListener('start', () => {
+    const onStart = () => {
       started = true;
       if (startTimer !== null) {
         window.clearTimeout(startTimer);
         startTimer = null;
       }
-    });
-    utterance.addEventListener('end', finishOk);
-    utterance.addEventListener('error', (event) => {
+    };
+
+    const onError = (event: SpeechSynthesisErrorEvent) => {
       if (generation !== speakGeneration) {
         finishOk();
         return;
@@ -714,7 +744,15 @@ function queueUtterance(text: string, language: string, generation: number): Pro
           event,
         }),
       );
-    });
+    };
+
+    // WebKit is unreliable with addEventListener on utterances; set both.
+    utterance.onstart = onStart;
+    utterance.onend = finishOk;
+    utterance.onerror = onError;
+    utterance.addEventListener('start', onStart);
+    utterance.addEventListener('end', finishOk);
+    utterance.addEventListener('error', onError);
 
     startTimer = window.setTimeout(() => {
       if (settled || started || generation !== speakGeneration) return;
@@ -748,8 +786,8 @@ function queueUtterance(text: string, language: string, generation: number): Pro
 
 /**
  * Pronounce a lemma via the browser Web Speech API.
- * Hardened for iOS Safari: explicit voice selection, avoid cancel→speak races,
- * and keep speak() synchronous inside the user gesture (no deferred timers on WebKit).
+ * Hardened for iOS Safari: compact (not Siri) voices, retained utterance,
+ * speak on click, skip cancel→speak, keep speak() in the user gesture.
  * Rejects with a diagnostic string when the browser reports (or silently fails) playback.
  */
 export function speakLemma(lemma: string, language: string): Promise<void> {
@@ -779,22 +817,21 @@ export function speakLemma(lemma: string, language: string): Promise<void> {
   }
 
   if (synth.speaking || synth.pending) {
-    synth.cancel();
-    stopIosSpeechWatchdog();
-    // Deferred speak() breaks Safari/iOS user activation; only delay on Chromium.
-    if (isAppleSpeechWebKit()) {
-      return queueUtterance(text, language, generation);
+    // cancel() then speak() in the same turn is dropped on iOS with no events.
+    if (!isAppleSpeechWebKit()) {
+      synth.cancel();
+      stopIosSpeechWatchdog();
+      return new Promise((resolve, reject) => {
+        speakSettleTimer = setTimeout(() => {
+          speakSettleTimer = null;
+          if (generation !== speakGeneration) {
+            resolve();
+            return;
+          }
+          queueUtterance(text, language, generation).then(resolve, reject);
+        }, 120);
+      });
     }
-    return new Promise((resolve, reject) => {
-      speakSettleTimer = setTimeout(() => {
-        speakSettleTimer = null;
-        if (generation !== speakGeneration) {
-          resolve();
-          return;
-        }
-        queueUtterance(text, language, generation).then(resolve, reject);
-      }, 120);
-    });
   }
 
   return queueUtterance(text, language, generation);
