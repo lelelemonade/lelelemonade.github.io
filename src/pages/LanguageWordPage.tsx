@@ -38,7 +38,7 @@ import {
   WordDetail,
   WiktionaryResult,
 } from '../utils/languagesApi';
-import { fadeUp } from '../utils/motion';
+import { fadeUp, pressScale } from '../utils/motion';
 import {
   WikiHtml,
   extractWikiSenses,
@@ -218,8 +218,8 @@ const LanguageWordPage: React.FC = () => {
       </Button>
 
       <Box component={motion.div} {...(prefersReducedMotion ? {} : fadeUp(0))}>
-        <Stack direction="row" alignItems="flex-start" spacing={1}>
-          <Box sx={{ flex: 1 }}>
+        <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-start' }}>
+          <Box sx={{ flex: 1, minWidth: 0 }}>
             <Typography
               variant="h3"
               component="h1"
@@ -237,7 +237,16 @@ const LanguageWordPage: React.FC = () => {
           </Box>
           <IconButton
             aria-label="Speak"
+            component={motion.button}
+            {...(prefersReducedMotion ? {} : pressScale)}
             onClick={() => speakLemma(word.lemma, word.language)}
+            sx={{
+              flexShrink: 0,
+              alignSelf: 'flex-start',
+              mt: 0.5,
+              width: 40,
+              height: 40,
+            }}
           >
             <VolumeUp />
           </IconButton>
@@ -305,7 +314,7 @@ const LanguageWordPage: React.FC = () => {
             No English links yet.
           </Typography>
         ) : (
-          <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap sx={{ mb: 1.5 }}>
+          <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: 'wrap' }}>
             {enLinks.map((link) => (
               <Chip
                 key={`${link.direction}-${link.id}`}
@@ -334,7 +343,7 @@ const LanguageWordPage: React.FC = () => {
             <Typography variant="subtitle2" sx={{ mt: 2, mb: 1 }}>
               Other links
             </Typography>
-            <Stack direction="row" spacing={1} flexWrap="wrap" useFlexGap>
+            <Stack direction="row" spacing={1} useFlexGap sx={{ flexWrap: 'wrap' }}>
               {otherLinks.map((link) => (
                 <Chip
                   key={`${link.direction}-${link.id}`}
