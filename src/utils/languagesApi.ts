@@ -3,7 +3,7 @@ import { loadAdminSession } from './authService';
 const API_BASE = 'https://api.zhongli.dev';
 
 export type WordLanguage = 'de' | 'en' | 'ja';
-export type WordPos = 'verb' | 'noun' | 'adjective' | 'other';
+export type WordPos = 'verb' | 'noun' | 'adjective' | 'adverb' | 'other';
 
 export interface Word {
   id: string;

@@ -47,7 +47,7 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
   onClose,
   onImported,
 }) => {
-  const [pos, setPos] = useState<'verb' | 'noun' | 'adjective'>('verb');
+  const [pos, setPos] = useState<'verb' | 'noun' | 'adjective' | 'adverb'>('verb');
   const [csv, setCsv] = useState('');
   const [rowCount, setRowCount] = useState(0);
   const [loading, setLoading] = useState(false);
@@ -129,9 +129,9 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
       <DialogTitle>Import German CSV</DialogTitle>
       <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
         <Typography variant="body2" color="text.secondary">
-          Export Verbs / Nouns / Adjectives from your sheet as CSV. Large files are split into
-          batches of {BATCH_SIZE}. Re-importing the same lemma overwrites metadata, glosses, and
-          English links.
+          Export Verbs / Nouns / Adjectives / Adverbs from your sheet as CSV. Large files are split
+          into batches of {BATCH_SIZE}. Re-importing the same lemma overwrites metadata, glosses,
+          and English links.
         </Typography>
         <FormControl fullWidth size="small">
           <InputLabel id="import-pos-label">Part of speech</InputLabel>
@@ -145,6 +145,7 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
             <MenuItem value="verb">Verb</MenuItem>
             <MenuItem value="noun">Noun</MenuItem>
             <MenuItem value="adjective">Adjective</MenuItem>
+            <MenuItem value="adverb">Adverb</MenuItem>
           </Select>
         </FormControl>
         <Button variant="outlined" component="label" disabled={loading}>
