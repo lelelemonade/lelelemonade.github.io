@@ -79,6 +79,18 @@ function authHeaders(): HeadersInit {
   };
 }
 
+/** Billing / mutating Languages APIs — require a live passkey admin session. */
+function requireAuthHeaders(): HeadersInit {
+  const session = loadAdminSession();
+  if (!session) {
+    throw new Error('Passkey verification required');
+  }
+  return {
+    'Content-Type': 'application/json',
+    Authorization: `Bearer ${session.token}`,
+  };
+}
+
 async function parseJson<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let message = `Request failed (${response.status})`;
@@ -142,7 +154,7 @@ export async function patchWord(
 ): Promise<WordDetail> {
   const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}`, {
     method: 'PATCH',
-    headers: authHeaders(),
+    headers: requireAuthHeaders(),
     body: JSON.stringify(body),
   });
   return normalizeWordDetail(await parseJson(response));
@@ -159,7 +171,7 @@ export async function createWord(body: {
 }): Promise<WordDetail> {
   const response = await fetch(`${API_BASE}/languages/words`, {
     method: 'POST',
-    headers: authHeaders(),
+    headers: requireAuthHeaders(),
     body: JSON.stringify(body),
   });
   return normalizeWordDetail(await parseJson(response));
@@ -172,7 +184,7 @@ export async function createLink(body: {
 }): Promise<void> {
   const response = await fetch(`${API_BASE}/languages/links`, {
     method: 'POST',
-    headers: authHeaders(),
+    headers: requireAuthHeaders(),
     body: JSON.stringify(body),
   });
   await parseJson(response);
@@ -185,7 +197,7 @@ export async function deleteLink(body: {
 }): Promise<void> {
   const response = await fetch(`${API_BASE}/languages/links`, {
     method: 'DELETE',
-    headers: authHeaders(),
+    headers: requireAuthHeaders(),
     body: JSON.stringify(body),
   });
   await parseJson(response);
@@ -200,7 +212,7 @@ export async function importCsv(pos: string, csv: string): Promise<{
 }> {
   const response = await fetch(`${API_BASE}/languages/import`, {
     method: 'POST',
-    headers: authHeaders(),
+    headers: requireAuthHeaders(),
     body: JSON.stringify({ pos, csv }),
   });
   return parseJson(response);
@@ -236,7 +248,7 @@ export async function translateTexts(params: {
 }): Promise<{ translations: TranslateItem[]; to: string }> {
   const response = await fetch(`${API_BASE}/languages/translate`, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: requireAuthHeaders(),
     body: JSON.stringify({
       texts: params.texts,
       from: params.from,
