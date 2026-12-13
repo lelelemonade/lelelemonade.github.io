@@ -15,6 +15,8 @@ export interface Word {
   metadata: Record<string, unknown>;
   /** 1 = most common; omitted/null when unknown. */
   frequency_rank?: number | null;
+  /** True after admin finished audit / approved fixes. */
+  fixed?: boolean;
   created_at: number;
   updated_at: number;
 }
@@ -37,9 +39,45 @@ export interface WordDetail {
   explanations_zh: string[];
   metadata: Record<string, unknown>;
   frequency_rank?: number | null;
+  fixed?: boolean;
   created_at: number;
   updated_at: number;
   links: LinkedWord[];
+}
+
+export type AuditProposalKind =
+  | 'lemma'
+  | 'pos'
+  | 'explanations_zh'
+  | 'frequency_rank'
+  | 'metadata.gender'
+  | 'metadata.plural'
+  | 'metadata.dwds_frequency'
+  | 'link.en'
+  | 'link.ja'
+  | string;
+
+export interface AuditLinkProposed {
+  language: string;
+  lemma: string;
+  pos?: string;
+  explanations_zh?: string[];
+}
+
+export interface AuditProposal {
+  id: string;
+  kind: AuditProposalKind;
+  current: unknown;
+  proposed: unknown;
+  confidence: 'high' | 'medium' | 'low' | string;
+  source: string;
+  reason: string;
+}
+
+export interface WordAuditResult {
+  word_id: string;
+  fixed: boolean;
+  proposals: AuditProposal[];
 }
 
 export interface LanguageStats {
@@ -150,6 +188,8 @@ export async function patchWord(
     learned: boolean;
     explanations_zh: string[];
     metadata: Record<string, unknown>;
+    frequency_rank: number | null;
+    fixed: boolean;
   }>,
 ): Promise<WordDetail> {
   const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}`, {
@@ -158,6 +198,13 @@ export async function patchWord(
     body: JSON.stringify(body),
   });
   return normalizeWordDetail(await parseJson(response));
+}
+
+export async function fetchWordAudit(id: string): Promise<WordAuditResult> {
+  const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}/audit`, {
+    headers: requireAuthHeaders(),
+  });
+  return parseJson(response);
 }
 
 export async function createWord(body: {
