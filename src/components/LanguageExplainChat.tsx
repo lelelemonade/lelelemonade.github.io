@@ -192,31 +192,40 @@ const LanguageExplainChat: React.FC = () => {
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef(0);
 
   const send = async (): Promise<void> => {
     const message = input.trim();
-    if (!message || busy) return;
+    if (!message) return;
+    abortRef.current?.abort();
+    const ac = new AbortController();
+    abortRef.current = ac;
+    const id = newId();
+    const requestId = requestIdRef.current + 1;
+    requestIdRef.current = requestId;
     setBusy(true);
     setBanner(null);
     setInput('');
-    const id = newId();
-    setTurns((prev) => [...prev, { id, query: message }]);
+    setTurns([{ id, query: message }]);
     try {
-      const result = await explainWord(message);
-      setTurns((prev) =>
-        prev.map((t) => (t.id === id ? { ...t, result } : t)),
-      );
+      const result = await explainWord(message, ac.signal);
+      if (requestId !== requestIdRef.current) return;
+      setTurns([{ id, query: message, result }]);
     } catch (e) {
+      if (ac.signal.aborted || requestId !== requestIdRef.current) return;
       const error = e instanceof Error ? e.message : 'Explain failed';
-      setTurns((prev) => prev.map((t) => (t.id === id ? { ...t, error } : t)));
+      setTurns([{ id, query: message, error }]);
     } finally {
-      setBusy(false);
-      requestAnimationFrame(() => {
-        listRef.current?.scrollTo({
-          top: listRef.current.scrollHeight,
-          behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      if (requestId === requestIdRef.current) {
+        setBusy(false);
+        requestAnimationFrame(() => {
+          listRef.current?.scrollTo({
+            top: listRef.current.scrollHeight,
+            behavior: prefersReducedMotion ? 'auto' : 'smooth',
+          });
         });
-      });
+      }
     }
   };
 
@@ -332,21 +341,6 @@ const LanguageExplainChat: React.FC = () => {
                     {turn.result.explanation_zh}
                   </Typography>
 
-                  {(turn.result.azure_literals.de ||
-                    turn.result.azure_literals.en ||
-                    turn.result.azure_literals.ja) && (
-                    <Typography variant="caption" color="text.secondary" sx={{ letterSpacing: 0 }}>
-                      Azure:{' '}
-                      {[
-                        turn.result.azure_literals.de && `DE ${turn.result.azure_literals.de}`,
-                        turn.result.azure_literals.en && `EN ${turn.result.azure_literals.en}`,
-                        turn.result.azure_literals.ja && `JA ${turn.result.azure_literals.ja}`,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </Typography>
-                  )}
-
                   {(['de', 'en', 'ja'] as const).map((lang) => {
                     const alts = turn.result!.alternatives?.[lang] ?? [];
                     if (alts.length === 0) return null;
@@ -400,7 +394,7 @@ const LanguageExplainChat: React.FC = () => {
                           onClick={() => void handleAdd(turn.id, turn.result!)}
                           transition={appleSpring.snappy}
                         >
-                          {addingKey === turn.id ? 'Adding…' : 'Add DE + links'}
+                          {addingKey === turn.id ? 'Adding…' : 'Add words'}
                         </Button>
                       </Stack>
                       <Stack spacing={0.75}>
@@ -457,7 +451,6 @@ const LanguageExplainChat: React.FC = () => {
           maxRows={3}
           placeholder="中文词或短语…"
           value={input}
-          disabled={busy}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey) {
@@ -470,7 +463,7 @@ const LanguageExplainChat: React.FC = () => {
           component={motion.button}
           {...(prefersReducedMotion ? {} : pressScale)}
           color="primary"
-          disabled={busy || !input.trim()}
+          disabled={!input.trim()}
           onClick={() => void send()}
           aria-label="Send"
           transition={appleSpring.snappy}
