@@ -19,12 +19,17 @@ import {
   ToggleButtonGroup,
   LinearProgress,
   IconButton,
+  Button,
+  Menu,
+  MenuItem,
+  ListItemText,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
 import TranslateIcon from '@mui/icons-material/Translate';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import CheckCircle from '@mui/icons-material/CheckCircle';
+import SortIcon from '@mui/icons-material/Sort';
 import { motion, useReducedMotion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import { tryPasskeyAdminLogin } from '../utils/authService';
@@ -33,6 +38,7 @@ import {
   fetchWords,
   LanguageStats,
   Word,
+  WordsSort,
   patchWord,
 } from '../utils/languagesApi';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
@@ -52,10 +58,22 @@ type ListLang = 'de' | 'en' | 'ja';
 const LIST_STATE_KEY = 'languages_list_state_v1';
 const LIST_SCROLL_KEY = 'languages_list_scroll_v1';
 
+const SORT_OPTIONS: Array<{ value: WordsSort; label: string }> = [
+  { value: 'frequency', label: 'Frequency' },
+  { value: 'newest', label: 'Latest' },
+  { value: 'oldest', label: 'Oldest' },
+];
+
 interface ListState {
   lang: ListLang;
   searchTerm: string;
   learnedFilter: LearnedFilter;
+  sort: WordsSort;
+}
+
+function parseWordsSort(value: unknown): WordsSort {
+  if (value === 'newest' || value === 'oldest' || value === 'frequency') return value;
+  return 'frequency';
 }
 
 function languageName(lang: ListLang): string {
@@ -79,14 +97,14 @@ interface WordsSnapshot {
 let wordsSnapshot: WordsSnapshot | null = null;
 
 function listQueryKey(state: ListState): string {
-  return [state.lang, state.searchTerm, state.learnedFilter].join('\0');
+  return [state.lang, state.searchTerm, state.learnedFilter, state.sort].join('\0');
 }
 
 function loadListState(): ListState {
   try {
     const raw = sessionStorage.getItem(LIST_STATE_KEY);
     if (!raw) {
-      return { lang: 'de', searchTerm: '', learnedFilter: 'unlearned' };
+      return { lang: 'de', searchTerm: '', learnedFilter: 'unlearned', sort: 'frequency' };
     }
     const parsed = JSON.parse(raw) as Partial<ListState>;
     const learnedFilter: LearnedFilter =
@@ -99,9 +117,10 @@ function loadListState(): ListState {
       lang: parseListLang(parsed.lang),
       searchTerm: typeof parsed.searchTerm === 'string' ? parsed.searchTerm : '',
       learnedFilter,
+      sort: parseWordsSort(parsed.sort),
     };
   } catch {
-    return { lang: 'de', searchTerm: '', learnedFilter: 'unlearned' };
+    return { lang: 'de', searchTerm: '', learnedFilter: 'unlearned', sort: 'frequency' };
   }
 }
 
@@ -141,6 +160,8 @@ const LanguagesPage: React.FC = () => {
   const [searchTerm, setSearchTerm] = useState(initial.searchTerm);
   const [lang, setLang] = useState<ListLang>(initial.lang);
   const [learnedFilter, setLearnedFilter] = useState<LearnedFilter>(initial.learnedFilter);
+  const [sort, setSort] = useState<WordsSort>(initial.sort);
+  const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
   const [canWrite, setCanWrite] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
@@ -152,12 +173,12 @@ const LanguagesPage: React.FC = () => {
 
   useEffect(() => {
     try {
-      const state: ListState = { lang, searchTerm, learnedFilter };
+      const state: ListState = { lang, searchTerm, learnedFilter, sort };
       sessionStorage.setItem(LIST_STATE_KEY, JSON.stringify(state));
     } catch {
       /* ignore */
     }
-  }, [lang, searchTerm, learnedFilter]);
+  }, [lang, searchTerm, learnedFilter, sort]);
 
   useEffect(() => {
     let cancelled = false;
@@ -182,10 +203,11 @@ const LanguagesPage: React.FC = () => {
           lang,
           q: searchTerm.trim() || undefined,
           learned,
+          sort,
           limit: 200,
         }),
       ]);
-      const key = listQueryKey({ lang, searchTerm, learnedFilter });
+      const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
       wordsSnapshot = { key, words: list.words, stats: s };
       setStats(s);
       setWords(list.words);
@@ -197,16 +219,16 @@ const LanguagesPage: React.FC = () => {
     } finally {
       setLoading(false);
     }
-  }, [lang, searchTerm, learnedFilter]);
+  }, [lang, searchTerm, learnedFilter, sort]);
 
   useEffect(() => {
-    const key = listQueryKey({ lang, searchTerm, learnedFilter });
+    const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
     const soft = wordsSnapshot?.key === key && wordsSnapshot.words.length > 0;
     const t = window.setTimeout(() => {
       void load({ soft });
     }, soft ? 0 : 200);
     return () => window.clearTimeout(t);
-  }, [load, lang, searchTerm, learnedFilter]);
+  }, [load, lang, searchTerm, learnedFilter, sort]);
 
   useLayoutEffect(() => {
     if (loading || restoredRef.current) return;
@@ -268,7 +290,7 @@ const LanguagesPage: React.FC = () => {
             w.id === word.id ? { ...w, learned: nextLearned } : w,
           );
         }
-        const key = listQueryKey({ lang, searchTerm, learnedFilter });
+        const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
         if (wordsSnapshot?.key === key) {
           wordsSnapshot = {
             key,
@@ -293,7 +315,7 @@ const LanguagesPage: React.FC = () => {
             },
           },
         };
-        const key = listQueryKey({ lang, searchTerm, learnedFilter });
+        const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
         if (wordsSnapshot?.key === key) {
           wordsSnapshot = { ...wordsSnapshot, stats: updated };
         }
@@ -423,19 +445,58 @@ const LanguagesPage: React.FC = () => {
             ),
           }}
         />
-        <ToggleButtonGroup
-          exclusive
-          size="small"
-          value={learnedFilter}
-          onChange={(_, v: LearnedFilter | null) => {
-            if (v) setLearnedFilter(v);
-          }}
-          aria-label="Learned filter"
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}
         >
-          <ToggleButton value="unlearned">Unlearned</ToggleButton>
-          <ToggleButton value="learned">Learned</ToggleButton>
-          <ToggleButton value="both">Both</ToggleButton>
-        </ToggleButtonGroup>
+          <ToggleButtonGroup
+            exclusive
+            size="small"
+            value={learnedFilter}
+            onChange={(_, v: LearnedFilter | null) => {
+              if (v) setLearnedFilter(v);
+            }}
+            aria-label="Learned filter"
+          >
+            <ToggleButton value="unlearned">Unlearned</ToggleButton>
+            <ToggleButton value="learned">Learned</ToggleButton>
+            <ToggleButton value="both">Both</ToggleButton>
+          </ToggleButtonGroup>
+          <Button
+            size="small"
+            startIcon={<SortIcon />}
+            onClick={(e) => setSortAnchor(e.currentTarget)}
+            aria-haspopup="menu"
+            aria-expanded={Boolean(sortAnchor)}
+            component={motion.button}
+            whileTap={prefersReducedMotion ? undefined : pressScale}
+            transition={appleSpring.snappy}
+            sx={{ textTransform: 'none' }}
+          >
+            Sort by · {SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Frequency'}
+          </Button>
+          <Menu
+            anchorEl={sortAnchor}
+            open={Boolean(sortAnchor)}
+            onClose={() => setSortAnchor(null)}
+            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          >
+            {SORT_OPTIONS.map((option) => (
+              <MenuItem
+                key={option.value}
+                selected={sort === option.value}
+                onClick={() => {
+                  setSort(option.value);
+                  setSortAnchor(null);
+                }}
+              >
+                <ListItemText primary={option.label} />
+              </MenuItem>
+            ))}
+          </Menu>
+        </Stack>
       </Stack>
 
       {loading ? (
