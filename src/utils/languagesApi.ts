@@ -35,6 +35,30 @@ export interface LinkedWord {
   link_metadata?: LinkMetadata | Record<string, unknown>;
 }
 
+export interface SenseExample {
+  id: string;
+  sentence: string;
+  translation_zh: string;
+  sort_order: number;
+}
+
+export interface WordSense {
+  id: string;
+  glosses_zh: string[];
+  notes: string;
+  examples: SenseExample[];
+  sort_order: number;
+}
+
+export interface WordForm {
+  id: string;
+  surface: string;
+  label: string;
+  sort_order: number;
+}
+
+export type WordsSort = 'frequency' | 'newest' | 'oldest';
+
 export interface WordDetail {
   id: string;
   language: string;
@@ -48,6 +72,8 @@ export interface WordDetail {
   created_at: number;
   updated_at: number;
   links: LinkedWord[];
+  senses?: WordSense[];
+  forms?: WordForm[];
 }
 
 export type AuditProposalKind =
@@ -158,26 +184,45 @@ export async function fetchWords(params: {
   q?: string;
   pos?: string;
   learned?: boolean;
+  sort?: WordsSort;
   cursor?: string;
   limit?: number;
-}): Promise<{ words: Word[]; next_cursor: string | null }> {
+}): Promise<{ words: Word[]; next_cursor: string | null; sort?: WordsSort }> {
   const search = new URLSearchParams();
   if (params.lang) search.set('lang', params.lang);
   if (params.q) search.set('q', params.q);
   if (params.pos) search.set('pos', params.pos);
   if (params.learned === true) search.set('learned', '1');
   if (params.learned === false) search.set('learned', '0');
+  if (params.sort && params.sort !== 'frequency') search.set('sort', params.sort);
   if (params.cursor) search.set('cursor', params.cursor);
   if (params.limit) search.set('limit', String(params.limit));
   const response = await fetch(`${API_BASE}/languages/words?${search}`);
   return parseJson(response);
 }
 
-function normalizeWordDetail(raw: WordDetail & { word?: Omit<WordDetail, 'links'>; links?: LinkedWord[] }): WordDetail {
+function normalizeWordDetail(
+  raw: WordDetail & {
+    word?: Omit<WordDetail, 'links' | 'senses' | 'forms'>;
+    links?: LinkedWord[];
+    senses?: WordSense[];
+    forms?: WordForm[];
+  },
+): WordDetail {
   if (raw.word) {
-    return { ...raw.word, links: raw.links ?? [] };
+    return {
+      ...raw.word,
+      links: raw.links ?? [],
+      senses: raw.senses ?? [],
+      forms: raw.forms ?? [],
+    };
   }
-  return { ...raw, links: raw.links ?? [] };
+  return {
+    ...raw,
+    links: raw.links ?? [],
+    senses: raw.senses ?? [],
+    forms: raw.forms ?? [],
+  };
 }
 
 export async function fetchWord(id: string): Promise<WordDetail> {
@@ -227,6 +272,40 @@ export async function createWord(body: {
     headers: requireAuthHeaders(),
     body: JSON.stringify(body),
   });
+  return normalizeWordDetail(await parseJson(response));
+}
+
+export async function putWordSenses(
+  id: string,
+  senses: Array<{
+    glosses_zh: string[];
+    notes?: string;
+    examples?: Array<{ sentence: string; translation_zh?: string }>;
+  }>,
+): Promise<WordDetail> {
+  const response = await fetch(
+    `${API_BASE}/languages/words/${encodeURIComponent(id)}/senses`,
+    {
+      method: 'PUT',
+      headers: requireAuthHeaders(),
+      body: JSON.stringify({ senses }),
+    },
+  );
+  return normalizeWordDetail(await parseJson(response));
+}
+
+export async function putWordForms(
+  id: string,
+  forms: Array<{ surface: string; label?: string }>,
+): Promise<WordDetail> {
+  const response = await fetch(
+    `${API_BASE}/languages/words/${encodeURIComponent(id)}/forms`,
+    {
+      method: 'PUT',
+      headers: requireAuthHeaders(),
+      body: JSON.stringify({ forms }),
+    },
+  );
   return normalizeWordDetail(await parseJson(response));
 }
 

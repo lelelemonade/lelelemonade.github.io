@@ -17,7 +17,6 @@ import {
   ListItemText,
   Switch,
   FormControlLabel,
-  Paper,
 } from '@mui/material';
 import {
   ArrowBack,
@@ -49,6 +48,7 @@ import { rememberLanguagesHighlight } from '../utils/languagesListNav';
 import SpeakButton from '../components/SpeakButton';
 import WordAuditSection from '../components/WordAuditSection';
 import LexiconZhBlock, { lexiconFromMetadata } from '../components/LexiconZhBlock';
+import WordLexiconPanel from '../components/WordLexiconPanel';
 import type { WordLanguage } from '../utils/languagesApi';
 
 const LanguageWordPage: React.FC = () => {
@@ -342,33 +342,15 @@ const LanguageWordPage: React.FC = () => {
 
         {lexiconZh ? <LexiconZhBlock lexicon={lexiconZh} /> : null}
 
-        {!lexiconZh && word.explanations_zh.length > 0 ? (
-          <Paper
-            elevation={0}
-            sx={{ mt: 3, p: 2, borderRadius: 2, border: 1, borderColor: 'divider' }}
-          >
-            <Typography variant="overline" color="text.secondary">
-              Chinese gloss
-            </Typography>
-            <Stack spacing={1} sx={{ mt: 0.5 }}>
-              {word.explanations_zh.map((line) => (
-                <Typography key={line} variant="body1" sx={{ lineHeight: 1.65 }}>
-                  {line}
-                </Typography>
-              ))}
-            </Stack>
-          </Paper>
-        ) : null}
+        <WordLexiconPanel
+          word={word}
+          canWrite={canWrite}
+          onUpdated={(detail) => setWord(detail)}
+        />
 
         <Stack spacing={0.75} sx={{ mt: 2 }}>
           {typeof meta.gender === 'string' ? (
             <MetaLine label="Gender" value={String(meta.gender)} />
-          ) : null}
-          {typeof meta.plural === 'string' ? (
-            <MetaLine label="Plural" value={String(meta.plural)} />
-          ) : null}
-          {typeof meta.participle_ii === 'string' ? (
-            <MetaLine label="Partizip II" value={String(meta.participle_ii)} />
           ) : null}
           {typeof meta.verb_type === 'string' ? (
             <MetaLine label="Verb type" value={String(meta.verb_type)} />

@@ -210,9 +210,7 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
     }
   };
 
-  const samePos = draft?.existing.find(
-    (hit) => hit.pos === draft.pos && sameLemma(hit.lemma, draft.lemma),
-  );
+  const existingHit = draft?.existing.find((hit) => sameLemma(hit.lemma, draft.lemma));
 
   return (
     <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
@@ -260,10 +258,11 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
             <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
               {langLabel(draft.language)} suggestions. Edit anything, then approve to save.
             </Typography>
-            {samePos ? (
-              <Alert severity="info">
-                {draft.lemma} is already saved as {samePos.pos}.{' '}
-                <RouterLink to={`/languages/${samePos.id}`}>Open it</RouterLink>
+            {existingHit ? (
+              <Alert severity="warning">
+                {draft.lemma} is already saved ({existingHit.pos}). New duplicates are
+                blocked — open the existing entry instead.{' '}
+                <RouterLink to={`/languages/${existingHit.id}`}>Open it</RouterLink>
               </Alert>
             ) : null}
             <TextField
@@ -410,7 +409,7 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
             {...(prefersReducedMotion ? {} : pressScale)}
             variant="contained"
             onClick={() => void approve()}
-            disabled={busy || !draft?.lemma.trim() || !!samePos}
+            disabled={busy || !draft?.lemma.trim() || !!existingHit}
             transition={appleSpring.snappy}
           >
             {busy ? 'Saving…' : 'Approve'}
