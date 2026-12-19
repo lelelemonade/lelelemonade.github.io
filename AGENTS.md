@@ -85,11 +85,19 @@ All mount the same **`App`** and router tree; only bootstrap and SW behavior dif
 
 ## Agent skills (required)
 
-| Skill | Path | When |
-|-------|------|------|
-| **Apple Design** | [`.agents/skills/apple-design/SKILL.md`](./.agents/skills/apple-design/SKILL.md) | **Always** for UI, motion, layout, gallery, and interaction work. Also mirrored under `.claude/skills/` and `.cursor/skills/`; Cursor rule [`.cursor/rules/apple-design.mdc`](./.cursor/rules/apple-design.mdc) sets `alwaysApply: true`. Upstream: https://www.ui-skills.com/skills/emilkowalski/apple-design |
-| Gallery add | [`.claude/skills/gallery-add/SKILL.md`](./.claude/skills/gallery-add/SKILL.md) | Adding or refreshing recommended software |
-| React performance | [`.agents/skills/vercel-react-best-practices/`](./.agents/skills/vercel-react-best-practices/) | Writing/reviewing React performance-sensitive code |
+Managed by [`npx skills`](https://skills.sh) — see `skills-lock.json`. Canonical installs live under `.agents/skills/`; Claude/Cursor dirs symlink there.
+
+| Skill | Source | When |
+|-------|--------|------|
+| **Apple Design** | `emilkowalski/skills` → [`.agents/skills/apple-design/SKILL.md`](./.agents/skills/apple-design/SKILL.md) | **Always** for UI, motion, layout, gallery, and interaction work. Cursor rule [`.cursor/rules/apple-design.mdc`](./.cursor/rules/apple-design.mdc) sets `alwaysApply: true`. This install carries a small **project-constraint overlay** (skip the empty greeting when loaded as an always-on rule); re-apply that section after `npx skills update apple-design`. |
+| Gallery add | local `./skills/gallery-add` → [`.agents/skills/gallery-add/SKILL.md`](./.agents/skills/gallery-add/SKILL.md) | Adding or refreshing recommended software. Edit the source under `skills/gallery-add/`, then `npx skills add ./skills --skill gallery-add -a '*' -y --no-gitignore`. |
+| React performance | `vercel-labs/agent-skills` → [`.agents/skills/vercel-react-best-practices/`](./.agents/skills/vercel-react-best-practices/) | Writing/reviewing React performance-sensitive code |
+
+```bash
+npx skills list
+npx skills update            # refresh lock-tracked skills
+npx skills install           # restore from skills-lock.json
+```
 
 Use `src/utils/motion.ts` (`appleSpring`, `pressScale`) instead of inventing new transition constants.
 

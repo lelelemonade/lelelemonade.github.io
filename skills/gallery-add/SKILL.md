@@ -1,6 +1,6 @@
 ---
 name: gallery-add
-description: Adds software to the Gallery section of this site (src/content/gallery/) — gathers the project's real metadata from its upstream GitHub repo, downloads its logo, appends a typed entry and verifies the build. Use this whenever the user wants to list, add, recommend, or feature a piece of software on the site, or mentions the Gallery at all: "add X to the gallery", "put Zed on my site", "I want to recommend this tool", "add these three apps", or when they simply paste a GitHub repo URL or an app name with the apparent intent of listing it. Also use it to fix or refresh an existing entry whose facts have gone stale. Prefer this over editing src/content/gallery/index.ts by hand — the entry's facts have to come from the upstream repo rather than from memory, and this skill is what enforces that.
+description: "Adds software to the Gallery section of this site under src/content/gallery — gathers real metadata from the upstream GitHub repo, downloads its logo, appends a typed entry, and verifies the build. Use whenever the user wants to list, add, recommend, or feature software on the site, mentions the Gallery, pastes a GitHub repo URL, or asks to refresh a stale entry. Prefer this over editing the catalog by hand."
 ---
 
 # Adding software to the Gallery
@@ -53,7 +53,7 @@ tell the user the entry will not have a GitHub link.
 Run the bundled helper — it makes the four calls this step always needs and prints them together:
 
 ```bash
-.claude/skills/gallery-add/scripts/gather.sh owner/repo
+.agents/skills/gallery-add/scripts/gather.sh owner/repo
 ```
 
 It reports repo metadata (description, homepage, license, **default branch**, topics, stars), the
