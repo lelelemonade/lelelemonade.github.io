@@ -8,7 +8,8 @@ alwaysApply: true
 All agents working in this repository must follow `.agents/skills/apple-design/SKILL.md`
 (also mirrored under `.claude/skills/apple-design/` and `.cursor/skills/apple-design/`).
 
-Source: https://www.ui-skills.com/skills/emilkowalski/apple-design
+Source: `emilkowalski/skills` via `npx skills` (see `skills-lock.json`);
+also https://www.ui-skills.com/skills/emilkowalski/apple-design
 
 When this skill loads as a project constraint (not as an explicit “invoke apple-design” chat):
 
