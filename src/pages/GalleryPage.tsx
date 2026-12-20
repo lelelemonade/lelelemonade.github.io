@@ -72,9 +72,9 @@ const GalleryPage: React.FC = () => {
   return (
     <Container maxWidth="lg">
       <motion.div
-        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={appleSpring.default}
+        initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 16 }}
+        animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, y: 0 }}
+        transition={prefersReducedMotion ? { duration: 0.2, ease: 'easeOut' } : appleSpring.default}
       >
         <Typography
           variant="h2"

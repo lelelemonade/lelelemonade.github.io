@@ -14,9 +14,10 @@ import {
   ExpandLess as ExpandLessIcon,
   CalendarToday as CalendarIcon
 } from '@mui/icons-material';
-import { motion, useInView, AnimatePresence } from 'framer-motion';
+import { motion, useInView, AnimatePresence, useReducedMotion } from 'framer-motion';
 import MarkdownRenderer from './MarkdownRenderer';
 import { Post } from '../utils/markdownLoader';
+import { appleSpring, cssEase, motionDuration } from '../utils/motion';
 
 interface TimelineNewsProps {
   posts: Post[];
@@ -35,6 +36,7 @@ interface TimelineItemProps {
 const TimelineNews: React.FC<TimelineNewsProps> = ({ posts }) => {
   const [expandedPost, setExpandedPost] = useState<string | null>(null);
   const theme = useTheme();
+  const prefersReducedMotion = useReducedMotion();
   const isMobile = useMediaQuery(theme.breakpoints.down('md'));
   const timelineRef = useRef<HTMLDivElement>(null);
   
@@ -95,9 +97,13 @@ const TimelineNews: React.FC<TimelineNewsProps> = ({ posts }) => {
             fill="transparent"
             stroke={theme.palette.mode === 'dark' ? 'rgba(255,255,255,0.15)' : 'rgba(0,0,0,0.15)'}
             strokeWidth="4"
-            initial={{ pathLength: 0 }}
+            initial={prefersReducedMotion ? false : { pathLength: 0 }}
             animate={{ pathLength: 1 }}
-            transition={{ duration: 1.5, ease: "easeInOut" }}
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.9, ease: 'easeInOut' }
+            }
           />
         </svg>
       </Box>
@@ -126,6 +132,7 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
   formatDate, 
   isMobile}) => {
   const theme = useTheme<Theme>();
+  const prefersReducedMotion = useReducedMotion();
   const itemRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const isInView = useInView(itemRef, { once: true, amount: 0.2 });
@@ -165,14 +172,28 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
   return (
     <motion.div
       ref={itemRef}
-      initial={{ opacity: 0, y: 50 }}
-      animate={isInView ? { opacity: 1, y: 0 } : { opacity: 0, y: 50 }}
-      transition={{ duration: 0.5, delay: index * 0.1 }}
+      initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: 24 }}
+      animate={
+        isInView
+          ? prefersReducedMotion
+            ? { opacity: 1 }
+            : { opacity: 1, y: 0 }
+          : prefersReducedMotion
+            ? { opacity: 0 }
+            : { opacity: 0, y: 24 }
+      }
+      transition={
+        prefersReducedMotion
+          ? { duration: motionDuration.ui, delay: Math.min(index, 6) * 0.04 }
+          : { ...appleSpring.default, delay: Math.min(index, 6) * 0.05 }
+      }
       style={{ 
         width: '100%',
         display: 'flex',
         justifyContent: isMobile ? 'flex-start' : (isEven ? 'flex-start' : 'flex-end'),
         position: 'relative',
+        contentVisibility: 'auto',
+        containIntrinsicSize: '0 220px',
       }}
     >
       {/* Timeline dot - positioned absolutely relative to the timeline */}
@@ -187,9 +208,21 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
           backgroundColor: 'primary.main',
           border: `4px solid ${theme.palette.background.paper}`,
         }}
-        initial={{ scale: 0 }}
-        animate={isInView ? { scale: [0, 1.2, 1] } : { scale: 0 }}
-        transition={{ duration: 0.5, delay: index * 0.1 }}
+        initial={prefersReducedMotion ? { opacity: 0 } : { scale: 0.85, opacity: 0 }}
+        animate={
+          isInView
+            ? prefersReducedMotion
+              ? { opacity: 1 }
+              : { scale: 1, opacity: 1 }
+            : prefersReducedMotion
+              ? { opacity: 0 }
+              : { scale: 0.85, opacity: 0 }
+        }
+        transition={
+          prefersReducedMotion
+            ? { duration: motionDuration.ui, delay: Math.min(index, 6) * 0.04 }
+            : { ...appleSpring.snappy, delay: Math.min(index, 6) * 0.05 }
+        }
       />
       
       {/* Content card - positioned relative to maintain layout */}
@@ -209,10 +242,9 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
         }}
       >
         <motion.div
-          layout
-          whileHover={{ y: -2 }}
-          whileTap={{ scale: 0.99 }}
-          transition={{ type: 'spring', bounce: 0, duration: 0.3 }}
+          whileHover={prefersReducedMotion ? undefined : { y: -2 }}
+          whileTap={prefersReducedMotion ? undefined : { scale: 0.99 }}
+          transition={appleSpring.snappy}
         >
           <Paper
             elevation={0}
@@ -222,12 +254,16 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
               border: 1,
               borderColor: 'divider',
               borderLeft: `3px solid ${theme.palette.primary.main}`,
-              transition: 'box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1)',
+              transition: prefersReducedMotion
+                ? 'none'
+                : `box-shadow ${motionDuration.uiMs}ms ${cssEase.hover}`,
               cursor: 'pointer',
-              '&:hover': {
-                boxShadow: theme.palette.mode === 'dark'
-                  ? '0 8px 28px rgba(0, 0, 0, 0.4)'
-                  : '0 8px 28px rgba(0, 0, 0, 0.08)',
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': {
+                  boxShadow: theme.palette.mode === 'dark'
+                    ? '0 8px 28px rgba(0, 0, 0, 0.4)'
+                    : '0 8px 28px rgba(0, 0, 0, 0.08)',
+                },
               },
               position: 'relative',
               zIndex: 2,
@@ -262,15 +298,14 @@ const TimelineItem: React.FC<TimelineItemProps> = ({
               </Typography>
             )}
             
-            <AnimatePresence>
+            <AnimatePresence initial={false}>
               {isExpanded && (
                 <motion.div
                   ref={contentRef}
-                  initial={{ opacity: 0, height: 0 }}
-                  animate={{ opacity: 1, height: 'auto' }}
-                  exit={{ opacity: 0, height: 0 }}
-                  transition={{ duration: 0.3 }}
-                  style={{ overflow: 'hidden' }}
+                  initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+                  transition={prefersReducedMotion ? { duration: motionDuration.micro } : appleSpring.snappy}
                 >
                   <Divider sx={{ my: 2 }} />
                   <Box sx={{ mt: 2 }}>

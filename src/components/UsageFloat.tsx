@@ -226,9 +226,9 @@ const UsageFloat: React.FC = () => {
             {!collapsed ? (
               <motion.div
                 key="expanded"
-                initial={prefersReducedMotion ? false : { opacity: 0, height: 0 }}
-                animate={{ opacity: 1, height: 'auto' }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, height: 0 }}
+                initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
                 transition={appleSpring.snappy}
               >
                 {error ? (

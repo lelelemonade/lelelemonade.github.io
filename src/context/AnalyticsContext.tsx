@@ -45,10 +45,28 @@ function initGoogleAnalytics(measurementId: string) {
 export const AnalyticsProvider: React.FC<AnalyticsProviderProps> = ({ children }) => {
   const location = useLocation();
 
+  // Defer third-party analytics until after first paint / idle (bundle-defer-third-party).
   useEffect(() => {
-    if (MEASUREMENT_ID) {
-      initGoogleAnalytics(MEASUREMENT_ID);
+    if (!MEASUREMENT_ID) return;
+
+    let cancelled = false;
+    const start = () => {
+      if (!cancelled) initGoogleAnalytics(MEASUREMENT_ID);
+    };
+
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(start, { timeout: 2500 });
+      return () => {
+        cancelled = true;
+        window.cancelIdleCallback(id);
+      };
     }
+
+    const timer = window.setTimeout(start, 1200);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {

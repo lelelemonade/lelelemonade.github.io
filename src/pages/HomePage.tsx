@@ -16,7 +16,7 @@ import ContactSection from '../components/ContactSection';
 import AnimatedCard from '../components/AnimatedCard';
 import SkillChip from '../components/SkillChip';
 import { getBlogPosts, getNewsPosts, Post } from '../utils/markdownLoader';
-import { fadeUp } from '../utils/motion';
+import { appleSpring, fadeUp } from '../utils/motion';
 import { 
   Code as CodeIcon, 
   Storage as StorageIcon,
@@ -41,9 +41,7 @@ const HomePage: React.FC = () => {
   useEffect(() => {
     async function fetchContent(): Promise<void> {
       try {
-        const blogs = await getBlogPosts();
-        const news = await getNewsPosts();
-        
+        const [blogs, news] = await Promise.all([getBlogPosts(), getNewsPosts()]);
         setLatestBlogs(blogs.slice(0, 3));
         setLatestNews(news.slice(0, 3));
       } catch (error) {
@@ -122,7 +120,7 @@ const HomePage: React.FC = () => {
               <motion.div
                 initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, x: 24 }}
                 animate={prefersReducedMotion ? { opacity: 1 } : { opacity: 1, x: 0 }}
-                transition={{ type: 'spring', bounce: 0, duration: 0.5, delay: 0.15 }}
+                transition={{ ...appleSpring.default, delay: 0.15 }}
               >
                 <Box 
                   component="img"

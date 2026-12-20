@@ -201,7 +201,7 @@ const MainLayout: React.FC = () => {
             borderBottom: scrolled
               ? `1px solid ${isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.06)'}`
               : '1px solid transparent',
-            transition: 'background-color 0.3s ease, border-color 0.3s ease',
+            transition: 'background-color 200ms ease, border-color 200ms ease',
             color: 'text.primary',
             pt: 'var(--safe-area-inset-top)',
             '@media (prefers-reduced-transparency: reduce)': {
@@ -264,17 +264,21 @@ const MainLayout: React.FC = () => {
                       '&::after': {
                         content: '""',
                         position: 'absolute',
-                        width: active ? '40%' : '0%',
+                        width: '40%',
                         height: '2px',
                         bottom: 6,
                         left: '30%',
                         borderRadius: 1,
                         backgroundColor: 'primary.main',
-                        transition: 'width 0.3s cubic-bezier(0.25, 0.1, 0.25, 1)',
+                        transform: active ? 'scaleX(1)' : 'scaleX(0)',
+                        transformOrigin: 'center',
+                        transition: 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)',
                       },
-                      '&:hover::after': {
-                        width: '40%',
-                      }
+                      '@media (hover: hover) and (pointer: fine)': {
+                        '&:hover::after': {
+                          transform: 'scaleX(1)',
+                        },
+                      },
                     }}
                   >
                     {item.name}

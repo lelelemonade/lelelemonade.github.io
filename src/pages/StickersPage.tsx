@@ -14,11 +14,12 @@ import {
   Snackbar, useMediaQuery, useTheme
 } from '@mui/material';
 import { Search as SearchIcon, CloudUpload } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import StickerCard from '../components/StickerCard';
 import UploadDialog from '../components/UploadDialog';
 import { tryPasskeyAdminLogin } from '../utils/authService';
 import { listS3Stickers, uploadStickerToS3, S3Sticker } from '../utils/s3Service';
+import { appleSpring, fadeOnly } from '../utils/motion';
 
 const StickersPage: React.FC = () => {
   const [stickers, setStickers] = useState<S3Sticker[]>([]);
@@ -31,6 +32,7 @@ const StickersPage: React.FC = () => {
   const [canWrite, setCanWrite] = useState<boolean>(false);
   const [uploadDialogOpen, setUploadDialogOpen] = useState<boolean>(false);
   const [notification, setNotification] = useState<{ message: string; severity: 'success' | 'error' } | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   
   const observer = useRef<IntersectionObserver | null>(null);
   
@@ -146,9 +148,9 @@ const StickersPage: React.FC = () => {
   return (
     <Container maxWidth="lg">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        {...(prefersReducedMotion
+          ? fadeOnly()
+          : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: appleSpring.default })}
       >
         <Typography
           variant="h2"
