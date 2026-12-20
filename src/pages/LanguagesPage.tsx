@@ -75,7 +75,7 @@ const SORT_OPTIONS: Array<{ value: WordsSort; label: string }> = [
 const LEARNED_OPTIONS: Array<{ value: LearnedFilter; label: string }> = [
   { value: 'unlearned', label: 'Unlearned' },
   { value: 'learned', label: 'Learned' },
-  { value: 'both', label: 'Both' },
+  { value: 'both', label: 'All' },
 ];
 
 const LANG_TABS: Array<{ value: ListLang; label: string }> = [
@@ -436,45 +436,52 @@ const LanguagesPage: React.FC = () => {
         ))}
       </Tabs>
 
-      <Box sx={{ mb: 2 }}>
+      <Box
+        sx={{
+          mb: 2,
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+        }}
+      >
         <TextField
           fullWidth
           size="small"
           placeholder={`Search ${languageName(lang)} words…`}
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
+          sx={{ flex: 1, minWidth: 0 }}
           InputProps={{
             startAdornment: (
               <InputAdornment position="start">
                 <SearchIcon fontSize="small" />
               </InputAdornment>
             ),
-            endAdornment: (
-              <InputAdornment position="end">
-                <Button
-                  size="small"
-                  startIcon={<SortIcon fontSize="small" />}
-                  onClick={(e) => setSortAnchor(e.currentTarget)}
-                  aria-haspopup="menu"
-                  aria-expanded={Boolean(sortAnchor)}
-                  aria-label={`Order by ${SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Frequency'}, ${LEARNED_OPTIONS.find((o) => o.value === learnedFilter)?.label ?? 'Unlearned'}`}
-                  component={motion.button}
-                  whileTap={prefersReducedMotion ? undefined : pressScale}
-                  transition={appleSpring.snappy}
-                  sx={{
-                    textTransform: 'none',
-                    letterSpacing: 0,
-                    whiteSpace: 'nowrap',
-                    minWidth: 0,
-                    px: 1,
-                  }}
-                >
-                  Order by
-                </Button>
-              </InputAdornment>
-            ),
           }}
         />
+        <Button
+          size="small"
+          variant="outlined"
+          startIcon={<SortIcon fontSize="small" />}
+          onClick={(e) => setSortAnchor(e.currentTarget)}
+          aria-haspopup="menu"
+          aria-expanded={Boolean(sortAnchor)}
+          aria-label={`Filter and sort: ${LEARNED_OPTIONS.find((o) => o.value === learnedFilter)?.label ?? 'Unlearned'}, ${SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Frequency'}`}
+          component={motion.button}
+          whileTap={prefersReducedMotion ? undefined : pressScale}
+          transition={appleSpring.snappy}
+          sx={{
+            flexShrink: 0,
+            textTransform: 'none',
+            letterSpacing: 0,
+            whiteSpace: 'nowrap',
+            px: 1.25,
+            minHeight: 40,
+            borderRadius: 1.5,
+          }}
+        >
+          {LEARNED_OPTIONS.find((o) => o.value === learnedFilter)?.label ?? 'Unlearned'}
+        </Button>
         <Menu
           anchorEl={sortAnchor}
           open={Boolean(sortAnchor)}
@@ -486,14 +493,14 @@ const LanguagesPage: React.FC = () => {
           }}
         >
           <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>
-            Sort
+            Filter
           </ListSubheader>
-          {SORT_OPTIONS.map((option) => (
+          {LEARNED_OPTIONS.map((option) => (
             <MenuItem
               key={option.value}
-              selected={sort === option.value}
+              selected={learnedFilter === option.value}
               onClick={() => {
-                setSort(option.value);
+                setLearnedFilter(option.value);
                 setSortAnchor(null);
               }}
             >
@@ -502,14 +509,14 @@ const LanguagesPage: React.FC = () => {
           ))}
           <Divider sx={{ my: 0.5 }} />
           <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>
-            Learned
+            Sort
           </ListSubheader>
-          {LEARNED_OPTIONS.map((option) => (
+          {SORT_OPTIONS.map((option) => (
             <MenuItem
               key={option.value}
-              selected={learnedFilter === option.value}
+              selected={sort === option.value}
               onClick={() => {
-                setLearnedFilter(option.value);
+                setSort(option.value);
                 setSortAnchor(null);
               }}
             >
