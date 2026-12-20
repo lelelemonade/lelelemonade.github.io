@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
   Box,
@@ -26,14 +26,20 @@ import ReactECharts from 'echarts-for-react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { tryPasskeyAdminLogin } from '../utils/authService';
 import {
+  bulkPatchFinanceTransactions,
   fetchFinanceOverview,
   fetchFinanceTransactions,
   importFinanceStatement,
   patchFinanceTransaction,
   type FinanceOverview,
+  type FinanceSubscription,
   type FinanceTransaction,
 } from '../utils/financeApi';
-import { FINANCE_CATEGORIES, type FinanceCategory } from '../utils/financeCategorize';
+import {
+  FINANCE_CATEGORIES,
+  suggestRuleBackfill,
+  type FinanceCategory,
+} from '../utils/financeCategorize';
 import { parseSparkasseKontoauszug, sha256Hex } from '../utils/financePdfParser';
 import { uploadFinancePdf } from '../utils/financeR2';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
@@ -61,29 +67,62 @@ const FinancePage: React.FC = () => {
   const [overview, setOverview] = useState<FinanceOverview | null>(null);
   const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
   const [selected, setSelected] = useState<FinanceTransaction | null>(null);
+  const [selectedSubscription, setSelectedSubscription] = useState<FinanceSubscription | null>(
+    null,
+  );
   const [notification, setNotification] = useState<{
     message: string;
     severity: 'success' | 'error' | 'info';
   } | null>(null);
+  const backfillDone = useRef(false);
 
   const refresh = useCallback(async () => {
     setLoading(true);
     try {
       const [nextOverview, nextTxns] = await Promise.all([
         fetchFinanceOverview(),
-        fetchFinanceTransactions({ limit: 400 }),
+        fetchFinanceTransactions({ limit: 2000 }),
       ]);
       setOverview(nextOverview);
       setTransactions(nextTxns);
+      return nextTxns;
     } catch (err) {
       setNotification({
         message: err instanceof Error ? err.message : 'Failed to load finance data',
         severity: 'error',
       });
+      return null;
     } finally {
       setLoading(false);
     }
   }, []);
+
+  const runRuleBackfill = useCallback(
+    async (txns: FinanceTransaction[]) => {
+      if (backfillDone.current) return;
+      backfillDone.current = true;
+      const updates = suggestRuleBackfill(txns);
+      if (updates.length === 0) return;
+      try {
+        const updated = await bulkPatchFinanceTransactions(updates);
+        if (updated > 0) {
+          await refresh();
+          setNotification({
+            message: `Applied rules to ${updated} transaction(s)`,
+            severity: 'info',
+          });
+        }
+      } catch (err) {
+        // Allow a retry on next visit if the API is still rolling out.
+        backfillDone.current = false;
+        setNotification({
+          message: err instanceof Error ? err.message : 'Rule backfill failed',
+          severity: 'error',
+        });
+      }
+    },
+    [refresh],
+  );
 
   useEffect(() => {
     let cancelled = false;
@@ -93,20 +132,24 @@ const FinancePage: React.FC = () => {
       setAuthed(!!session);
       setAuthChecking(false);
       if (session) {
-        await refresh();
+        const txns = await refresh();
+        if (!cancelled && txns) {
+          await runRuleBackfill(txns);
+        }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [refresh]);
+  }, [refresh, runRuleBackfill]);
 
   const unlock = async () => {
     const session = await tryPasskeyAdminLogin({ interactive: true });
     setAuthed(!!session);
     if (session) {
       window.dispatchEvent(new Event('zhongli-admin-session'));
-      await refresh();
+      const txns = await refresh();
+      if (txns) await runRuleBackfill(txns);
     }
   };
 
@@ -143,7 +186,11 @@ const FinancePage: React.FC = () => {
         message: `Imported ${imported} statement(s)${duplicated ? `, skipped ${duplicated} duplicate(s)` : ''}`,
         severity: 'success',
       });
-      await refresh();
+      const txns = await refresh();
+      if (txns) {
+        backfillDone.current = false;
+        await runRuleBackfill(txns);
+      }
     } catch (err) {
       setNotification({
         message: err instanceof Error ? err.message : 'Upload failed',
@@ -160,23 +207,32 @@ const FinancePage: React.FC = () => {
 
   const spendOption = useMemo(() => {
     const months = overview?.monthly_spend.map((r) => monthLabel(r.month)) ?? [];
-    const values = overview?.monthly_spend.map((r) => r.spend_cents / 100) ?? [];
+    const spend = overview?.monthly_spend.map((r) => r.spend_cents / 100) ?? [];
+    const income = overview?.monthly_spend.map((r) => (r.income_cents ?? 0) / 100) ?? [];
     return {
       backgroundColor: 'transparent',
       textStyle: { color: chartText },
       tooltip: { trigger: 'axis', valueFormatter: (v: number) => formatEur(Math.round(v * 100)) },
-      grid: { left: 48, right: 16, top: 28, bottom: 36 },
+      legend: { top: 0, textStyle: { color: chartMuted } },
+      grid: { left: 48, right: 16, top: 40, bottom: 36 },
       xAxis: { type: 'category', data: months, axisLabel: { color: chartMuted } },
       yAxis: { type: 'value', axisLabel: { color: chartMuted }, splitLine: { lineStyle: { color: chartSplit } } },
       series: [
         {
+          name: 'Spend',
           type: 'bar',
-          data: values,
+          data: spend,
           itemStyle: { color: theme.palette.primary.main, borderRadius: [6, 6, 0, 0] },
+        },
+        {
+          name: 'Income',
+          type: 'bar',
+          data: income,
+          itemStyle: { color: theme.palette.success.main, borderRadius: [6, 6, 0, 0] },
         },
       ],
     };
-  }, [overview, chartText, chartMuted, chartSplit, theme.palette.primary.main]);
+  }, [overview, chartText, chartMuted, chartSplit, theme.palette.primary.main, theme.palette.success.main]);
 
   const categoryOption = useMemo(() => {
     const data =
@@ -256,6 +312,30 @@ const FinancePage: React.FC = () => {
       })),
     };
   }, [overview, chartText, chartMuted, chartSplit]);
+
+  const subscriptionMonthOption = useMemo(() => {
+    const months = selectedSubscription?.monthly.map((r) => monthLabel(r.month)) ?? [];
+    const values = selectedSubscription?.monthly.map((r) => r.spend_cents / 100) ?? [];
+    return {
+      backgroundColor: 'transparent',
+      textStyle: { color: chartText },
+      tooltip: { trigger: 'axis', valueFormatter: (v: number) => formatEur(Math.round(v * 100)) },
+      grid: { left: 48, right: 12, top: 24, bottom: 36 },
+      xAxis: { type: 'category', data: months, axisLabel: { color: chartMuted } },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: chartMuted },
+        splitLine: { lineStyle: { color: chartSplit } },
+      },
+      series: [
+        {
+          type: 'bar',
+          data: values,
+          itemStyle: { color: theme.palette.primary.main, borderRadius: [6, 6, 0, 0] },
+        },
+      ],
+    };
+  }, [selectedSubscription, chartText, chartMuted, chartSplit, theme.palette.primary.main]);
 
   if (authChecking) {
     return (
@@ -363,11 +443,14 @@ const FinancePage: React.FC = () => {
             {overview && overview.subscriptions.length > 0 ? (
               <Stack direction="row" flexWrap="wrap" gap={1}>
                 {overview.subscriptions.map((sub) => (
-                  <Chip
-                    key={sub.payee}
-                    label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
-                    variant="outlined"
-                  />
+                  <motion.div key={sub.group_key || sub.payee} {...pressScale}>
+                    <Chip
+                      clickable
+                      onClick={() => setSelectedSubscription(sub)}
+                      label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
+                      variant="outlined"
+                    />
+                  </motion.div>
                 ))}
               </Stack>
             ) : (
@@ -405,7 +488,11 @@ const FinancePage: React.FC = () => {
                       <TableCell>
                         <FormControl size="small" fullWidth onClick={(e) => e.stopPropagation()}>
                           <Select
-                            value={txn.category}
+                            value={
+                              FINANCE_CATEGORIES.includes(txn.category as FinanceCategory)
+                                ? txn.category
+                                : 'Other'
+                            }
                             onChange={async (e) => {
                               const category = e.target.value as FinanceCategory;
                               try {
@@ -505,6 +592,63 @@ const FinancePage: React.FC = () => {
             >
               {JSON.stringify(selected.raw, null, 2)}
             </Box>
+          </Stack>
+        )}
+      </Drawer>
+
+      <Drawer
+        anchor="right"
+        open={!!selectedSubscription}
+        onClose={() => setSelectedSubscription(null)}
+        PaperProps={{
+          sx: {
+            width: { xs: '100%', sm: 440 },
+            p: 2.5,
+            pt: 'calc(16px + var(--safe-area-inset-top))',
+            pb: 'calc(16px + var(--safe-area-inset-bottom))',
+          },
+        }}
+      >
+        {selectedSubscription && (
+          <Stack spacing={2}>
+            <Box>
+              <Typography variant="h6" sx={{ fontWeight: 650, letterSpacing: '-0.02em' }}>
+                {selectedSubscription.payee}
+              </Typography>
+              <Typography variant="body2" color="text.secondary">
+                Typical {formatEur(selectedSubscription.typical_amount_cents)} ·{' '}
+                {selectedSubscription.charge_count} charges
+                {selectedSubscription.last_booking_date
+                  ? ` · last ${selectedSubscription.last_booking_date}`
+                  : ''}
+              </Typography>
+            </Box>
+            <Typography variant="subtitle2" sx={{ fontWeight: 600 }}>
+              Spend by month
+            </Typography>
+            <ReactECharts
+              option={subscriptionMonthOption}
+              style={{ height: 220 }}
+              opts={{ renderer: 'svg' }}
+            />
+            <Table size="small">
+              <TableHead>
+                <TableRow>
+                  <TableCell>Month</TableCell>
+                  <TableCell align="right">Spent</TableCell>
+                </TableRow>
+              </TableHead>
+              <TableBody>
+                {[...selectedSubscription.monthly].reverse().map((row) => (
+                  <TableRow key={row.month}>
+                    <TableCell>{monthLabel(row.month)}</TableCell>
+                    <TableCell align="right" sx={{ fontVariantNumeric: 'tabular-nums' }}>
+                      {formatEur(row.spend_cents)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </Stack>
         )}
       </Drawer>

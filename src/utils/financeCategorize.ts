@@ -1,10 +1,19 @@
-export type FinanceCategory = 'Travel' | 'Groceries' | 'Rent' | 'Electricity' | 'Other';
+export type FinanceCategory =
+  | 'Travel'
+  | 'Groceries'
+  | 'Rent'
+  | 'Electricity'
+  | 'Restaurant'
+  | 'Withdraw'
+  | 'Other';
 
 export const FINANCE_CATEGORIES: FinanceCategory[] = [
   'Travel',
   'Groceries',
   'Rent',
   'Electricity',
+  'Restaurant',
+  'Withdraw',
   'Other',
 ];
 
@@ -29,6 +38,36 @@ const RULES: Array<{ category: FinanceCategory; patterns: RegExp[] }> = [
     ],
   },
   {
+    category: 'Withdraw',
+    patterns: [
+      /\bbilk\b/i,
+      /\bstadtsparkasse\s*duesseldorf\b/i,
+      /\bstadtsparkasse\s*düsseldorf\b/i,
+      /\bgeldautomat\b/i,
+      /\batm\b/i,
+      /\bbargeld\b/i,
+      /\bauszahlung\b/i,
+    ],
+  },
+  {
+    category: 'Restaurant',
+    patterns: [
+      /\byang\s*guo\s*fu\b/i,
+      /\brestaurant\b/i,
+      /\bgogi\b/i,
+      /\bstarbucks\b/i,
+      /\bim\s*fuechschen\b/i,
+      /\bim\s*füchschen\b/i,
+      /\bbrauerei\b/i,
+      /\bcafe\b/i,
+      /\bcafé\b/i,
+      /\bpizzeria\b/i,
+      /\bsushi\b/i,
+      /\bmc\s*donald/i,
+      /\bburger\s*king\b/i,
+    ],
+  },
+  {
     category: 'Travel',
     patterns: [
       /\bairbnb\b/i,
@@ -48,6 +87,9 @@ const RULES: Array<{ category: FinanceCategory; patterns: RegExp[] }> = [
       /\buber\b/i,
       /\bfreenow\b/i,
       /\bbbolt\b/i,
+      /\bexpedia\b/i,
+      /\bsncb\b/i,
+      /\bnmbs\b/i,
     ],
   },
   {
@@ -109,7 +151,32 @@ export function looksLikeSubscription(text: string): boolean {
   return SUBSCRIPTION_HINTS.some((re) => re.test(text));
 }
 
+/** Collapse Abo/contract IDs so related subscription charges share one group. */
+export function scrubSubscriptionPayee(payee: string): string {
+  return payee
+    .replace(/\bAbo\s*\d+\b/gi, ' ')
+    .replace(/\bzum\s+\d{2}\.\d{2}\.\d{4}\b/gi, ' ')
+    .replace(/\b\d{6,}\b/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+export function subscriptionGroupKey(payee: string | null | undefined): string {
+  return scrubSubscriptionPayee(payee ?? '')
+    .toLowerCase()
+    .replace(/[^a-z0-9äöüß]+/gi, ' ')
+    .trim()
+    .replace(/\s+/g, ' ');
+}
+
+export function subscriptionDisplayName(payee: string | null | undefined): string {
+  const cleaned = scrubSubscriptionPayee(payee ?? '');
+  return cleaned || (payee ?? '').trim() || '(unknown)';
+}
+
 export function normalizePayeeKey(payee: string | null | undefined): string {
+  const grouped = subscriptionGroupKey(payee);
+  if (grouped) return grouped;
   return (payee ?? '')
     .toLowerCase()
     .replace(/[^a-z0-9äöüß]+/gi, ' ')
@@ -175,4 +242,49 @@ export function detectSubscriptions<
       (txn.amountCents < 0 && recurringKeys.has(key));
     return { ...txn, isSubscription };
   });
+}
+
+/** Suggest safe backfill patches: fill Other→rule, and turn subscription on. */
+export function suggestRuleBackfill(
+  transactions: Array<{
+    id: string;
+    payee: string | null;
+    description: string | null;
+    amount_cents: number;
+    booking_date: string | null;
+    category: string;
+    is_subscription: boolean;
+  }>,
+): Array<{ id: string; category?: FinanceCategory; is_subscription?: boolean }> {
+  const detected = detectSubscriptions(
+    transactions.map((txn) => ({
+      id: txn.id,
+      payee: txn.payee,
+      description: txn.description,
+      amountCents: txn.amount_cents,
+      bookingDate: txn.booking_date,
+      isSubscription: txn.is_subscription,
+    })),
+  );
+
+  const updates: Array<{ id: string; category?: FinanceCategory; is_subscription?: boolean }> = [];
+  for (let i = 0; i < transactions.length; i += 1) {
+    const txn = transactions[i];
+    const det = detected[i];
+    const text = `${txn.payee ?? ''} ${txn.description ?? ''}`;
+    const suggestedCategory = categorizeTransaction(text);
+    const patch: { id: string; category?: FinanceCategory; is_subscription?: boolean } = {
+      id: txn.id,
+    };
+    if (txn.category === 'Other' && suggestedCategory !== 'Other') {
+      patch.category = suggestedCategory;
+    }
+    if (!txn.is_subscription && det.isSubscription) {
+      patch.is_subscription = true;
+    }
+    if (patch.category !== undefined || patch.is_subscription !== undefined) {
+      updates.push(patch);
+    }
+  }
+  return updates;
 }
