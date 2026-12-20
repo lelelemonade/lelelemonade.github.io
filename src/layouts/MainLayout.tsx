@@ -182,7 +182,9 @@ const MainLayout: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           minHeight: '100dvh',
-          overflowX: 'hidden',
+          // clip (not hidden): clips sideways overflow without forcing
+          // overflow-y to auto, so window/document vertical scroll still works.
+          overflowX: 'clip',
           maxWidth: '100%',
         }}
       >
@@ -330,7 +332,7 @@ const MainLayout: React.FC = () => {
               md: 5,
             },
             minWidth: 0,
-            overflowX: 'hidden',
+            overflowX: 'clip',
           }}
         >
           <Container maxWidth="lg" disableGutters sx={{ px: { xs: 0, sm: 0 } }}>

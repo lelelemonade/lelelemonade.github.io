@@ -410,7 +410,7 @@ const FinancePage: React.FC = () => {
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, pb: 10, overflowX: 'hidden', width: '100%' }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, pb: 10, overflowX: 'clip', width: '100%' }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         justifyContent="space-between"

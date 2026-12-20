@@ -38,8 +38,8 @@ html {
 html,
 body {
   overscroll-behavior-y: none;
-  overflow-x: hidden;
-  max-width: 100%;
+  /* Do not set overflow-x here — hidden/clip on html+body locks vertical
+     scrolling on iOS Safari. Clamp sideways overflow on layout wrappers. */
 }
 
 body {
