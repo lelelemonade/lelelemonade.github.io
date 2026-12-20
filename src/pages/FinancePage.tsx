@@ -270,13 +270,31 @@ const FinancePage: React.FC = () => {
       backgroundColor: 'transparent',
       textStyle: { color: chartText },
       tooltip: { trigger: 'item', valueFormatter: (v: number) => formatEur(Math.round(v * 100)) },
-      legend: { bottom: 0, textStyle: { color: chartMuted } },
+      legend: {
+        // Bound width so ECharts wraps legend items onto multiple rows
+        // instead of overlapping a single cramped line.
+        type: 'plain',
+        orient: 'horizontal',
+        bottom: 0,
+        left: 'center',
+        width: '92%',
+        itemGap: 10,
+        itemWidth: 10,
+        itemHeight: 8,
+        textStyle: { color: chartMuted, fontSize: 11 },
+      },
       series: [
         {
           type: 'pie',
-          radius: ['42%', '68%'],
+          radius: ['38%', '58%'],
+          center: ['50%', '40%'],
           data,
-          label: { color: chartText },
+          // Slice callouts collide on dense mobile pies; legend + tooltip carry names.
+          label: { show: false },
+          labelLine: { show: false },
+          emphasis: {
+            label: { show: false },
+          },
         },
       ],
     };
@@ -470,7 +488,7 @@ const FinancePage: React.FC = () => {
               <ReactECharts option={spendOption} style={{ height: 280, width: '100%' }} opts={{ renderer: 'svg' }} />
             </ChartCard>
             <ChartCard title="Category breakdown">
-              <ReactECharts option={categoryOption} style={{ height: 280, width: '100%' }} opts={{ renderer: 'svg' }} />
+              <ReactECharts option={categoryOption} style={{ height: 340, width: '100%' }} opts={{ renderer: 'svg' }} />
             </ChartCard>
             <ChartCard title="Monthly remaining balance">
               <ReactECharts option={balanceOption} style={{ height: 280, width: '100%' }} opts={{ renderer: 'svg' }} />
@@ -485,29 +503,33 @@ const FinancePage: React.FC = () => {
               Subscriptions
             </Typography>
             {subscriptions.length > 0 ? (
-              <Stack
-                direction="row"
-                flexWrap="wrap"
-                useFlexGap
-                gap={1}
-                sx={{ width: '100%', minWidth: 0 }}
+              <Box
+                sx={{
+                  display: 'grid',
+                  gridTemplateColumns: {
+                    xs: '1fr',
+                    sm: 'repeat(auto-fill, minmax(220px, 1fr))',
+                  },
+                  gap: 1,
+                  width: '100%',
+                  minWidth: 0,
+                }}
               >
                 {subscriptions.map((sub) => (
-                  <motion.div
-                    key={sub.group_key || sub.payee}
-                    {...pressScale}
-                    style={{ flexShrink: 0, maxWidth: '100%', minWidth: 0 }}
-                  >
+                  <motion.div key={sub.group_key || sub.payee} {...pressScale} style={{ minWidth: 0 }}>
                     <Chip
                       clickable
                       onClick={() => setSelectedSubscription(sub)}
                       label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
                       variant="outlined"
                       sx={{
-                        maxWidth: { xs: '100%', sm: 260 },
+                        width: '100%',
+                        maxWidth: '100%',
+                        justifyContent: 'flex-start',
                         height: 'auto',
                         '& .MuiChip-label': {
                           display: 'block',
+                          width: '100%',
                           whiteSpace: 'nowrap',
                           overflow: 'hidden',
                           textOverflow: 'ellipsis',
@@ -517,7 +539,7 @@ const FinancePage: React.FC = () => {
                     />
                   </motion.div>
                 ))}
-              </Stack>
+              </Box>
             ) : (
               <Typography color="text.secondary">No subscriptions detected yet.</Typography>
             )}
