@@ -1,10 +1,6 @@
 import { getDocument, GlobalWorkerOptions, type TextItem } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import {
-  categorizeTransaction,
-  detectSubscriptions,
-  type FinanceCategory,
-} from './financeCategorize';
+import { detectSubscriptions, type FinanceCategory } from './financeCategorize';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
 
@@ -272,7 +268,6 @@ export async function parseSparkasseKontoauszug(
       const payee = extractPayee(d.type, d.detailLines);
       const description = [d.type, ...d.detailLines].join('\n');
       const reference = extractReference(d.detailLines);
-      const category = categorizeTransaction(`${payee ?? ''} ${description}`);
       return {
         bookingDate: d.bookingDate,
         valueDate: d.valueDate,
@@ -282,7 +277,8 @@ export async function parseSparkasseKontoauszug(
         description,
         reference,
         balanceAfterCents: null as number | null,
-        category,
+        // Categories come from Workers AI backfill after import.
+        category: 'Other' as const,
         isSubscription: false,
         raw: {
           type: d.type,

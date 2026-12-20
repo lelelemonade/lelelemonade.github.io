@@ -5,6 +5,7 @@ export type FinanceCategory =
   | 'Electricity'
   | 'Restaurant'
   | 'Withdraw'
+  | 'Income'
   | 'Other';
 
 export const FINANCE_CATEGORIES: FinanceCategory[] = [
@@ -14,108 +15,14 @@ export const FINANCE_CATEGORIES: FinanceCategory[] = [
   'Electricity',
   'Restaurant',
   'Withdraw',
+  'Income',
   'Other',
 ];
 
-const RULES: Array<{ category: FinanceCategory; patterns: RegExp[] }> = [
-  {
-    category: 'Rent',
-    patterns: [/\bmiete\b/i, /\brent\b/i, /\bwohnung\b/i, /\bhousing\b/i],
-  },
-  {
-    category: 'Electricity',
-    patterns: [
-      /\bstrom\b/i,
-      /\belectric/i,
-      /\bstadtwerke\b/i,
-      /\bvattenfall\b/i,
-      /\be\.?\s*on\b/i,
-      /\benbw\b/i,
-      /\binnogy\b/i,
-      /\benergy\b/i,
-      /\bgas\b/i,
-      /\bwasser\b/i,
-    ],
-  },
-  {
-    category: 'Withdraw',
-    patterns: [
-      /\bbilk\b/i,
-      /\bstadtsparkasse\s*duesseldorf\b/i,
-      /\bstadtsparkasse\s*düsseldorf\b/i,
-      /\bgeldautomat\b/i,
-      /\batm\b/i,
-      /\bbargeld\b/i,
-      /\bauszahlung\b/i,
-    ],
-  },
-  {
-    category: 'Restaurant',
-    patterns: [
-      /\byang\s*guo\s*fu\b/i,
-      /\brestaurant\b/i,
-      /\bgogi\b/i,
-      /\bstarbucks\b/i,
-      /\bim\s*fuechschen\b/i,
-      /\bim\s*füchschen\b/i,
-      /\bbrauerei\b/i,
-      /\bcafe\b/i,
-      /\bcafé\b/i,
-      /\bpizzeria\b/i,
-      /\bsushi\b/i,
-      /\bmc\s*donald/i,
-      /\bburger\s*king\b/i,
-    ],
-  },
-  {
-    category: 'Travel',
-    patterns: [
-      /\bairbnb\b/i,
-      /\beurowings\b/i,
-      /\blufthansa\b/i,
-      /\bryanair\b/i,
-      /\beasyjet\b/i,
-      /\bbooking\.?com\b/i,
-      /\bhotel\b/i,
-      /\bflixbus\b/i,
-      /\bdeutsche\s*bahn\b/i,
-      /\bdb\s*vertrieb\b/i,
-      /\bairport\b/i,
-      /\baeropuerto\b/i,
-      /\btrainline\b/i,
-      /\bomio\b/i,
-      /\buber\b/i,
-      /\bfreenow\b/i,
-      /\bbbolt\b/i,
-      /\bexpedia\b/i,
-      /\bsncb\b/i,
-      /\bnmbs\b/i,
-    ],
-  },
-  {
-    category: 'Groceries',
-    patterns: [
-      /\bnetto\b/i,
-      /\bkaufland\b/i,
-      /\brewe\b/i,
-      /\bedeka\b/i,
-      /\blidl\b/i,
-      /\baldi\b/i,
-      /\bpenny\b/i,
-      /\bcarrefour\b/i,
-      /\bsupermarket\b/i,
-      /\bsuper\s*market\b/i,
-      /\bmarken-?discou/i,
-      /\bpaschmann\b/i,
-      /\basiamarkt\b/i,
-      /\bmetro\b/i,
-      /\bdm\s*drogerie\b/i,
-      /\brossmann\b/i,
-      /\bmarket\b/i,
-      /\bmini\s*market\b/i,
-    ],
-  },
-];
+/** Spend charts omit Income (credits live in the monthly income series). */
+export const FINANCE_SPEND_CATEGORIES: FinanceCategory[] = FINANCE_CATEGORIES.filter(
+  (c) => c !== 'Income',
+);
 
 const SUBSCRIPTION_HINTS = [
   /urban\s*sports/i,
@@ -136,14 +43,8 @@ const SUBSCRIPTION_HINTS = [
   /\bmembership|mitgliedschaft|abo\b|subscription/i,
 ];
 
-export function categorizeTransaction(text: string): FinanceCategory {
-  const haystack = text.trim();
-  if (!haystack) return 'Other';
-  for (const rule of RULES) {
-    if (rule.patterns.some((re) => re.test(haystack))) {
-      return rule.category;
-    }
-  }
+/** Categories are assigned by Workers AI backfill; imports start as Other. */
+export function categorizeTransaction(_text: string): FinanceCategory {
   return 'Other';
 }
 
@@ -247,8 +148,8 @@ export function detectSubscriptions<
   });
 }
 
-/** Suggest safe backfill patches: fill Other→rule, and turn subscription on. */
-export function suggestRuleBackfill(
+/** Suggest subscription-only backfill patches (categories come from Workers AI). */
+export function suggestSubscriptionBackfill(
   transactions: Array<{
     id: string;
     payee: string | null;
@@ -258,7 +159,7 @@ export function suggestRuleBackfill(
     category: string;
     is_subscription: boolean;
   }>,
-): Array<{ id: string; category?: FinanceCategory; is_subscription?: boolean }> {
+): Array<{ id: string; is_subscription: boolean }> {
   const detected = detectSubscriptions(
     transactions.map((txn) => ({
       id: txn.id,
@@ -270,26 +171,30 @@ export function suggestRuleBackfill(
     })),
   );
 
-  const updates: Array<{ id: string; category?: FinanceCategory; is_subscription?: boolean }> = [];
+  const updates: Array<{ id: string; is_subscription: boolean }> = [];
   for (let i = 0; i < transactions.length; i += 1) {
     const txn = transactions[i];
     const det = detected[i];
-    const text = `${txn.payee ?? ''} ${txn.description ?? ''}`;
-    const suggestedCategory = categorizeTransaction(text);
-    const patch: { id: string; category?: FinanceCategory; is_subscription?: boolean } = {
-      id: txn.id,
-    };
-    if (txn.category === 'Other' && suggestedCategory !== 'Other') {
-      patch.category = suggestedCategory;
-    }
     if (!txn.is_subscription && det.isSubscription) {
-      patch.is_subscription = true;
-    }
-    if (patch.category !== undefined || patch.is_subscription !== undefined) {
-      updates.push(patch);
+      updates.push({ id: txn.id, is_subscription: true });
     }
   }
   return updates;
+}
+
+/** @deprecated Use suggestSubscriptionBackfill; category rules removed in favor of AI. */
+export function suggestRuleBackfill(
+  transactions: Array<{
+    id: string;
+    payee: string | null;
+    description: string | null;
+    amount_cents: number;
+    booking_date: string | null;
+    category: string;
+    is_subscription: boolean;
+  }>,
+): Array<{ id: string; category?: FinanceCategory; is_subscription?: boolean }> {
+  return suggestSubscriptionBackfill(transactions);
 }
 
 export interface SubscriptionGroupLike {
