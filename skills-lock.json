@@ -6,12 +6,12 @@
       "source": "emilkowalski/skills",
       "sourceType": "github"
     },
-    "design-mobile-apps": {
-      "commit": "f47b51b1bccec1eb6394709edd0230db0c32863f",
-      "computedHash": "ef64eb13dcd896f2c264aced259581b42d67b907860f18e714ae0a6fb695aac9",
+    "apple-web-app": {
+      "commit": "1b413ab2235e75b1380ddcabecbec8282c7b432f",
+      "computedHash": "9313dad961f63422d336f6ca13424ef82fe4a778236ff6d50b082fb5923f683f",
       "installMode": "copy",
-      "skillPath": "skills/design-mobile-apps/SKILL.md",
-      "source": "designed-by-ai/skills",
+      "skillPath": "skills/apple-web-app/SKILL.md",
+      "source": "joe-bell/skills",
       "sourceType": "github"
     },
     "frontend-design": {
