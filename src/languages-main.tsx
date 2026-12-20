@@ -3,6 +3,7 @@ import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App'
 import './index.css'
+import { initAppUpdates } from './utils/appUpdate'
 import { takeManualScrollRestoration } from './utils/scroll'
 
 takeManualScrollRestoration()
@@ -27,11 +28,4 @@ ReactDOM.createRoot(rootElement).render(
   </React.StrictMode>,
 )
 
-if ('serviceWorker' in navigator) {
-  window.addEventListener('load', () => {
-    navigator.serviceWorker.register('/languages-sw.js')
-      .catch((error) => {
-        console.log('SW registration failed: ', error);
-      });
-  });
-}
+initAppUpdates({ serviceWorkerUrl: '/languages-sw.js' })

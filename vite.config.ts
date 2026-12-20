@@ -1,10 +1,11 @@
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import { sitemapPlugin } from './scripts/sitemapPlugin.ts'
+import { versionPlugin } from './scripts/versionPlugin.ts'
 
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), sitemapPlugin()],
+  plugins: [react(), sitemapPlugin(), versionPlugin()],
   base: './',
   // Honour PORT so several worktrees can run `pnpm dev` side by side.
   server: {
