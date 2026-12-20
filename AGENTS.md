@@ -37,8 +37,10 @@ CI uses **Node 24** and `pnpm install --frozen-lockfile` (see `.github/workflows
 Vite is configured with **three HTML entry points** (`vite.config.ts` → `rollupOptions.input`):
 
 1. **`index.html`** → `src/main.tsx`, root `#root`. Full site; **service workers are unregistered** on load (see `main.tsx`).
-2. **`stickers.html`** → `src/stickers-main.tsx`, root `#stickers-root`. On load, empty hash is forced to `#/stickers`. **Registers** `stickers-sw.js` for PWA-style behavior.
-3. **`languages.html`** → `src/languages-main.tsx`, root `#languages-root`. On load, empty hash is forced to `#/languages`. **Registers** `languages-sw.js` for PWA-style behavior.
+2. **`stickers.html`** → `src/stickers-main.tsx`, root `#stickers-root`. On load, empty hash is forced to `#/stickers`. **Registers** `stickers-sw.js` (network-first HTML) via `initAppUpdates`.
+3. **`languages.html`** → `src/languages-main.tsx`, root `#languages-root`. On load, empty hash is forced to `#/languages`. **Registers** `languages-sw.js` the same way.
+
+Deploy freshness (iOS Home Screen): build emits `version.json` + bakes `__APP_VERSION__` (`scripts/versionPlugin.ts`). `src/utils/appUpdate.ts` polls that marker on focus/visibility and hard-reloads when a newer deploy is out. Sticky cache-first SW shells were the usual reason refresh looked broken.
 
 All mount the same **`App`** and router tree; only bootstrap and SW behavior differ.
 

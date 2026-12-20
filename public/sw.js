@@ -1,22 +1,92 @@
-const CACHE_NAME = 'zhongli-blog-v1';
-const urlsToCache = [
-  '/',
-  '/manifest.json',
-  '/assets/icon/apple-touch-icon.png'
-];
+/* Main site SW (legacy installs) — network-first shell; main entry also unregisters. */
+const CACHE_PREFIX = 'zhongli-blog-'
+const RUNTIME_CACHE = 'zhongli-blog-runtime-v2'
 
 self.addEventListener('install', (event) => {
+  event.waitUntil(self.skipWaiting())
+})
+
+self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(urlsToCache))
-  );
-});
+    (async () => {
+      const keys = await caches.keys()
+      await Promise.all(
+        keys
+          .filter((key) => key.startsWith(CACHE_PREFIX) && key !== RUNTIME_CACHE)
+          .map((key) => caches.delete(key)),
+      )
+      await self.clients.claim()
+    })(),
+  )
+})
+
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'SKIP_WAITING') {
+    self.skipWaiting()
+  }
+  if (event.data?.type === 'CLEAR_CACHES') {
+    event.waitUntil(
+      caches.keys().then((keys) =>
+        Promise.all(keys.filter((key) => key.startsWith(CACHE_PREFIX)).map((key) => caches.delete(key))),
+      ),
+    )
+  }
+})
+
+async function networkFirst(request) {
+  try {
+    const fresh = await fetch(request)
+    if (fresh && fresh.ok && request.method === 'GET') {
+      const cache = await caches.open(RUNTIME_CACHE)
+      void cache.put(request, fresh.clone())
+    }
+    return fresh
+  } catch (error) {
+    const cached = await caches.match(request)
+    if (cached) return cached
+    throw error
+  }
+}
+
+async function cacheFirst(request) {
+  const cached = await caches.match(request)
+  if (cached) return cached
+  const fresh = await fetch(request)
+  if (fresh && fresh.ok) {
+    const cache = await caches.open(RUNTIME_CACHE)
+    void cache.put(request, fresh.clone())
+  }
+  return fresh
+}
 
 self.addEventListener('fetch', (event) => {
-  event.respondWith(
-    caches.match(event.request)
-      .then((response) => {
-        return response || fetch(event.request);
-      })
-  );
-});
+  const request = event.request
+  if (request.method !== 'GET') return
+
+  const url = new URL(request.url)
+  if (url.origin !== self.location.origin) return
+
+  if (url.pathname.endsWith('/version.json')) {
+    event.respondWith(fetch(request, { cache: 'no-store' }))
+    return
+  }
+
+  const acceptsHtml = request.headers.get('accept')?.includes('text/html')
+  const isDocument =
+    request.mode === 'navigate' ||
+    acceptsHtml ||
+    url.pathname.endsWith('.html') ||
+    url.pathname.endsWith('/')
+
+  if (isDocument) {
+    event.respondWith(networkFirst(request))
+    return
+  }
+
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(cacheFirst(request))
+    return
+  }
+
+  event.respondWith(networkFirst(request))
+})
