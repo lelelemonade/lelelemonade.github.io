@@ -1,1 +1,0 @@
-import{a as e,c as t,i as n,n as r,o as i,r as a,s as o,t as s}from"./appUpdate-DmbrtaXz.js";var c=t(o(),1),l=t(i(),1),u=n();a();var d=document.getElementById(`root`);if(!d)throw Error(`Root element not found`);l.createRoot(d).render(u.jsx(c.StrictMode,{children:u.jsx(e,{children:u.jsx(r,{})})})),s({serviceWorkerUrl:null});
