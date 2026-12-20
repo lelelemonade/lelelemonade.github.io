@@ -37,6 +37,7 @@ import {
 } from '../utils/financeApi';
 import {
   FINANCE_CATEGORIES,
+  mergeSubscriptionGroups,
   suggestRuleBackfill,
   type FinanceCategory,
 } from '../utils/financeCategorize';
@@ -287,8 +288,20 @@ const FinancePage: React.FC = () => {
       backgroundColor: 'transparent',
       textStyle: { color: chartText },
       tooltip: { trigger: 'axis' },
-      legend: { bottom: 0, textStyle: { color: chartMuted } },
-      grid: { left: 48, right: 16, top: 28, bottom: 56 },
+      legend: {
+        type: 'scroll',
+        top: 0,
+        left: 0,
+        right: 0,
+        itemGap: 12,
+        itemWidth: 12,
+        itemHeight: 8,
+        pageIconSize: 10,
+        pageIconColor: chartMuted,
+        pageTextStyle: { color: chartMuted },
+        textStyle: { color: chartMuted, fontSize: 11 },
+      },
+      grid: { left: 48, right: 16, top: 40, bottom: 36 },
       xAxis: {
         type: 'category',
         data: months.map(monthLabel),
@@ -312,6 +325,11 @@ const FinancePage: React.FC = () => {
       })),
     };
   }, [overview, chartText, chartMuted, chartSplit]);
+
+  const subscriptions = useMemo(
+    () => mergeSubscriptionGroups(overview?.subscriptions ?? []),
+    [overview],
+  );
 
   const subscriptionMonthOption = useMemo(() => {
     const months = selectedSubscription?.monthly.map((r) => monthLabel(r.month)) ?? [];
@@ -367,7 +385,7 @@ const FinancePage: React.FC = () => {
   }
 
   return (
-    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, pb: 10 }}>
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, pb: 10, overflowX: 'hidden', width: '100%' }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         justifyContent="space-between"
@@ -420,35 +438,51 @@ const FinancePage: React.FC = () => {
               display: 'grid',
               gap: 2,
               gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+              minWidth: 0,
             }}
           >
             <ChartCard title="Spend per month">
-              <ReactECharts option={spendOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+              <ReactECharts option={spendOption} style={{ height: 280, width: '100%' }} opts={{ renderer: 'svg' }} />
             </ChartCard>
             <ChartCard title="Category breakdown">
-              <ReactECharts option={categoryOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+              <ReactECharts option={categoryOption} style={{ height: 280, width: '100%' }} opts={{ renderer: 'svg' }} />
             </ChartCard>
             <ChartCard title="Monthly remaining balance">
-              <ReactECharts option={balanceOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+              <ReactECharts option={balanceOption} style={{ height: 280, width: '100%' }} opts={{ renderer: 'svg' }} />
             </ChartCard>
             <ChartCard title="Spend by category over time">
-              <ReactECharts option={stackedOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+              <ReactECharts option={stackedOption} style={{ height: 300, width: '100%' }} opts={{ renderer: 'svg' }} />
             </ChartCard>
           </Box>
 
-          <Box>
+          <Box sx={{ minWidth: 0 }}>
             <Typography variant="h5" sx={{ fontWeight: 650, letterSpacing: '-0.02em', mb: 1.5 }}>
               Subscriptions
             </Typography>
-            {overview && overview.subscriptions.length > 0 ? (
-              <Stack direction="row" flexWrap="wrap" gap={1}>
-                {overview.subscriptions.map((sub) => (
-                  <motion.div key={sub.group_key || sub.payee} {...pressScale}>
+            {subscriptions.length > 0 ? (
+              <Stack direction="row" flexWrap="wrap" gap={1} sx={{ minWidth: 0 }}>
+                {subscriptions.map((sub) => (
+                  <motion.div
+                    key={sub.group_key || sub.payee}
+                    {...pressScale}
+                    style={{ maxWidth: '100%', minWidth: 0 }}
+                  >
                     <Chip
                       clickable
                       onClick={() => setSelectedSubscription(sub)}
                       label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
                       variant="outlined"
+                      sx={{
+                        maxWidth: '100%',
+                        height: 'auto',
+                        '& .MuiChip-label': {
+                          display: 'block',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                          py: 0.75,
+                        },
+                      }}
                     />
                   </motion.div>
                 ))}
@@ -680,6 +714,8 @@ const ChartCard: React.FC<{ title: string; children: React.ReactNode }> = ({ tit
       border: '1px solid',
       borderColor: 'divider',
       bgcolor: 'background.paper',
+      minWidth: 0,
+      overflow: 'hidden',
     }}
   >
     <Typography variant="subtitle1" sx={{ fontWeight: 650, letterSpacing: '-0.015em', mb: 1 }}>

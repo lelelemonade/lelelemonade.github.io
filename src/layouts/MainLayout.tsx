@@ -182,6 +182,8 @@ const MainLayout: React.FC = () => {
           display: 'flex',
           flexDirection: 'column',
           minHeight: '100dvh',
+          overflowX: 'hidden',
+          maxWidth: '100%',
         }}
       >
         <AppBar 
@@ -327,6 +329,8 @@ const MainLayout: React.FC = () => {
               xs: 'calc(20px + var(--safe-area-inset-bottom))',
               md: 5,
             },
+            minWidth: 0,
+            overflowX: 'hidden',
           }}
         >
           <Container maxWidth="lg" disableGutters sx={{ px: { xs: 0, sm: 0 } }}>
