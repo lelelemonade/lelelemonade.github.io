@@ -90,6 +90,8 @@ Managed by [`npx skills`](https://skills.sh) — see `skills-lock.json`. Canonic
 | Skill | Source | When |
 |-------|--------|------|
 | **Apple Design** | `emilkowalski/skills` → [`.agents/skills/apple-design/SKILL.md`](./.agents/skills/apple-design/SKILL.md) | **Always** for UI, motion, layout, gallery, and interaction work. Cursor rule [`.cursor/rules/apple-design.mdc`](./.cursor/rules/apple-design.mdc) sets `alwaysApply: true`. This install carries a small **project-constraint overlay** (skip the empty greeting when loaded as an always-on rule); re-apply that section after `npx skills update apple-design`. |
+| Frontend design | `anthropics/skills` → [`.agents/skills/frontend-design/SKILL.md`](./.agents/skills/frontend-design/SKILL.md) | Distinctive visual design for new or reshaped UI (typography, palette, anti-template direction). |
+| Design mobile apps | `designed-by-ai/skills` → [`.agents/skills/design-mobile-apps/SKILL.md`](./.agents/skills/design-mobile-apps/SKILL.md) | Mobile screen design / React Native or HTML implementation via Sleek (`SLEEK_API_KEY` required). |
 | Gallery add | local `./skills/gallery-add` → [`.agents/skills/gallery-add/SKILL.md`](./.agents/skills/gallery-add/SKILL.md) | Adding or refreshing recommended software. Edit the source under `skills/gallery-add/`, then `npx skills add ./skills --skill gallery-add -a '*' -y --no-gitignore`. |
 | React performance | `vercel-labs/agent-skills` → [`.agents/skills/vercel-react-best-practices/`](./.agents/skills/vercel-react-best-practices/) | Writing/reviewing React performance-sensitive code |
 
