@@ -192,8 +192,7 @@ const WordLexiconPanel: React.FC<WordLexiconPanelProps> = ({
               setEditing((v) => !v);
             }}
             component={motion.button}
-            whileTap={prefersReducedMotion ? undefined : pressScale}
-            transition={appleSpring.snappy}
+            {...(prefersReducedMotion ? {} : pressScale)}
           >
             {editing ? 'Cancel' : 'Edit'}
           </Button>
@@ -608,8 +607,7 @@ const WordLexiconPanel: React.FC<WordLexiconPanelProps> = ({
             disabled={busy}
             onClick={() => void save()}
             component={motion.button}
-            whileTap={prefersReducedMotion ? undefined : pressScale}
-            transition={appleSpring.snappy}
+            {...(prefersReducedMotion ? {} : pressScale)}
           >
             {busy ? 'Saving…' : 'Save meanings & forms'}
           </Button>
