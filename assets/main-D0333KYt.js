@@ -1,0 +1,1 @@
+import{a as e,c as t,i as n,n as r,o as i,r as a,s as o,t as s}from"./appUpdate-BCgpy5b4.js";var c=t(o(),1),l=t(i(),1),u=n();a();var d=document.getElementById(`root`);if(!d)throw Error(`Root element not found`);l.createRoot(d).render((0,u.jsx)(c.StrictMode,{children:(0,u.jsx)(e,{children:(0,u.jsx)(r,{})})})),s({serviceWorkerUrl:null});
