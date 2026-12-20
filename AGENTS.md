@@ -4,7 +4,7 @@ Concise orientation for coding assistants working in this repository.
 
 ## What this is
 
-Personal site for **Zhongli** ([zhongli.dev](https://zhongli.dev)), deployed as a **static** GitHub Pages site from the `gh-pages` branch. Human-oriented overview lives in [README.md](./README.md).
+Personal site for **Zhongli** ([zhongli.dev](https://zhongli.dev)), deployed as a **static** GitHub Pages site via GitHub Actions. Human-oriented overview lives in [README.md](./README.md).
 
 ## Stack
 
@@ -83,7 +83,7 @@ All mount the same **`App`** and router tree; only bootstrap and SW behavior dif
 
 ## Deployment
 
-- Push to **`main`** triggers GitHub Actions: build, `touch dist/.nojekyll`, deploy **`dist/`** to **`gh-pages`** via `JamesIves/github-pages-deploy-action@v4`.
+- Push to **`main`** triggers GitHub Actions: build, upload `dist/` with `actions/upload-pages-artifact@v5`, deploy with `actions/deploy-pages@v5` (Pages source: **GitHub Actions**, not the `gh-pages` branch).
 
 ## Agent skills (required)
 
