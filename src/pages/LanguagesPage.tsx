@@ -15,18 +15,18 @@ import {
   Fab,
   Alert,
   Snackbar,
-  ToggleButton,
-  ToggleButtonGroup,
-  LinearProgress,
   IconButton,
   Button,
   Menu,
   MenuItem,
   ListItemText,
+  ListSubheader,
+  Divider,
+  Tabs,
+  Tab,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import AddIcon from '@mui/icons-material/Add';
-import TranslateIcon from '@mui/icons-material/Translate';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import CheckCircle from '@mui/icons-material/CheckCircle';
 import SortIcon from '@mui/icons-material/Sort';
@@ -54,6 +54,7 @@ import {
 } from '../utils/languagesListNav';
 import { scrollElementIntoViewInstant, scrollWindowTo } from '../utils/scroll';
 import LanguageExplainChat from '../components/LanguageExplainChat';
+import LanguageSkillsCharts from '../components/LanguageSkillsCharts';
 import ManualAddWordDialog from '../components/ManualAddWordDialog';
 import SpeakButton from '../components/SpeakButton';
 import UsageFloat from '../components/UsageFloat';
@@ -69,6 +70,18 @@ const SORT_OPTIONS: Array<{ value: WordsSort; label: string }> = [
   { value: 'frequency', label: 'Frequency' },
   { value: 'newest', label: 'Latest' },
   { value: 'oldest', label: 'Oldest' },
+];
+
+const LEARNED_OPTIONS: Array<{ value: LearnedFilter; label: string }> = [
+  { value: 'unlearned', label: 'Unlearned' },
+  { value: 'learned', label: 'Learned' },
+  { value: 'both', label: 'Both' },
+];
+
+const LANG_TABS: Array<{ value: ListLang; label: string }> = [
+  { value: 'de', label: 'German' },
+  { value: 'en', label: 'English' },
+  { value: 'ja', label: 'Japanese' },
 ];
 
 interface ListState {
@@ -345,9 +358,6 @@ const LanguagesPage: React.FC = () => {
     setCanWrite(!!session);
   };
 
-  const deStats = stats?.languages?.de;
-  const enStats = stats?.languages?.en;
-  const jaStats = stats?.languages?.ja;
   const methodBody = stripFrontmatter(methodMarkdown);
 
   return (
@@ -369,47 +379,17 @@ const LanguagesPage: React.FC = () => {
         >
           Languages
         </Typography>
-        <Typography variant="body1" color="text.secondary" sx={{ mt: 1, maxWidth: 540 }}>
-          German, English, and Japanese vocabulary with Chinese glosses. Viewers can browse
-          progress; only I can edit.
-        </Typography>
       </Box>
 
-      <Stack
-        component={motion.div}
-        {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0.05))}
-        direction={{ xs: 'column', sm: 'row' }}
-        spacing={2}
-        sx={{ mb: 3 }}
-      >
-        <StatCard
-          title="German"
-          learned={deStats?.learned ?? 0}
-          total={deStats?.total ?? 0}
-          active={lang === 'de'}
-          onClick={() => setLang('de')}
-        />
-        <StatCard
-          title="English"
-          learned={enStats?.learned ?? 0}
-          total={enStats?.total ?? 0}
-          active={lang === 'en'}
-          onClick={() => setLang('en')}
-        />
-        <StatCard
-          title="Japanese"
-          learned={jaStats?.learned ?? 0}
-          total={jaStats?.total ?? 0}
-          active={lang === 'ja'}
-          onClick={() => setLang('ja')}
-        />
-      </Stack>
+      {!canWrite ? (
+        <LanguageSkillsCharts stats={stats} skipEntrance={skipEntrance} />
+      ) : null}
 
       <Box
         component={motion.div}
         {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0.08))}
         sx={{
-          mb: 4,
+          mb: 3,
           p: { xs: 2, sm: 2.5 },
           borderRadius: 2,
           bgcolor: 'background.paper',
@@ -436,7 +416,27 @@ const LanguagesPage: React.FC = () => {
         )}
       </Box>
 
-      <Stack spacing={1.5} sx={{ mb: 2 }}>
+      <Tabs
+        value={lang}
+        onChange={(_, next: ListLang) => setLang(next)}
+        aria-label="Language"
+        sx={{
+          mb: 2,
+          minHeight: 40,
+          '& .MuiTab-root': {
+            textTransform: 'none',
+            letterSpacing: 0,
+            minHeight: 40,
+            fontWeight: 600,
+          },
+        }}
+      >
+        {LANG_TABS.map((tab) => (
+          <Tab key={tab.value} value={tab.value} label={tab.label} />
+        ))}
+      </Tabs>
+
+      <Box sx={{ mb: 2 }}>
         <TextField
           fullWidth
           size="small"
@@ -449,61 +449,75 @@ const LanguagesPage: React.FC = () => {
                 <SearchIcon fontSize="small" />
               </InputAdornment>
             ),
+            endAdornment: (
+              <InputAdornment position="end">
+                <Button
+                  size="small"
+                  startIcon={<SortIcon fontSize="small" />}
+                  onClick={(e) => setSortAnchor(e.currentTarget)}
+                  aria-haspopup="menu"
+                  aria-expanded={Boolean(sortAnchor)}
+                  aria-label={`Order by ${SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Frequency'}, ${LEARNED_OPTIONS.find((o) => o.value === learnedFilter)?.label ?? 'Unlearned'}`}
+                  component={motion.button}
+                  whileTap={prefersReducedMotion ? undefined : pressScale}
+                  transition={appleSpring.snappy}
+                  sx={{
+                    textTransform: 'none',
+                    letterSpacing: 0,
+                    whiteSpace: 'nowrap',
+                    minWidth: 0,
+                    px: 1,
+                  }}
+                >
+                  Order by
+                </Button>
+              </InputAdornment>
+            ),
           }}
         />
-        <Stack
-          direction="row"
-          spacing={1}
-          sx={{ alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 1 }}
+        <Menu
+          anchorEl={sortAnchor}
+          open={Boolean(sortAnchor)}
+          onClose={() => setSortAnchor(null)}
+          anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
+          transformOrigin={{ vertical: 'top', horizontal: 'right' }}
+          slotProps={{
+            paper: { sx: { minWidth: 200 } },
+          }}
         >
-          <ToggleButtonGroup
-            exclusive
-            size="small"
-            value={learnedFilter}
-            onChange={(_, v: LearnedFilter | null) => {
-              if (v) setLearnedFilter(v);
-            }}
-            aria-label="Learned filter"
-          >
-            <ToggleButton value="unlearned">Unlearned</ToggleButton>
-            <ToggleButton value="learned">Learned</ToggleButton>
-            <ToggleButton value="both">Both</ToggleButton>
-          </ToggleButtonGroup>
-          <Button
-            size="small"
-            startIcon={<SortIcon />}
-            onClick={(e) => setSortAnchor(e.currentTarget)}
-            aria-haspopup="menu"
-            aria-expanded={Boolean(sortAnchor)}
-            component={motion.button}
-            whileTap={prefersReducedMotion ? undefined : pressScale}
-            transition={appleSpring.snappy}
-            sx={{ textTransform: 'none' }}
-          >
-            Sort by · {SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Frequency'}
-          </Button>
-          <Menu
-            anchorEl={sortAnchor}
-            open={Boolean(sortAnchor)}
-            onClose={() => setSortAnchor(null)}
-            anchorOrigin={{ vertical: 'bottom', horizontal: 'right' }}
-            transformOrigin={{ vertical: 'top', horizontal: 'right' }}
-          >
-            {SORT_OPTIONS.map((option) => (
-              <MenuItem
-                key={option.value}
-                selected={sort === option.value}
-                onClick={() => {
-                  setSort(option.value);
-                  setSortAnchor(null);
-                }}
-              >
-                <ListItemText primary={option.label} />
-              </MenuItem>
-            ))}
-          </Menu>
-        </Stack>
-      </Stack>
+          <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>
+            Sort
+          </ListSubheader>
+          {SORT_OPTIONS.map((option) => (
+            <MenuItem
+              key={option.value}
+              selected={sort === option.value}
+              onClick={() => {
+                setSort(option.value);
+                setSortAnchor(null);
+              }}
+            >
+              <ListItemText primary={option.label} />
+            </MenuItem>
+          ))}
+          <Divider sx={{ my: 0.5 }} />
+          <ListSubheader sx={{ lineHeight: '36px', bgcolor: 'transparent' }}>
+            Learned
+          </ListSubheader>
+          {LEARNED_OPTIONS.map((option) => (
+            <MenuItem
+              key={option.value}
+              selected={learnedFilter === option.value}
+              onClick={() => {
+                setLearnedFilter(option.value);
+                setSortAnchor(null);
+              }}
+            >
+              <ListItemText primary={option.label} />
+            </MenuItem>
+          ))}
+        </Menu>
+      </Box>
 
       {loading ? (
         <Box sx={{ display: 'flex', justifyContent: 'center', py: 6 }}>
@@ -739,60 +753,6 @@ const LanguagesPage: React.FC = () => {
         </Alert>
       </Snackbar>
     </Container>
-  );
-};
-
-const StatCard: React.FC<{
-  title: string;
-  learned: number;
-  total: number;
-  active: boolean;
-  onClick: () => void;
-}> = ({ title, learned, total, active, onClick }) => {
-  const pct = total > 0 ? Math.round((learned / total) * 100) : 0;
-  return (
-    <Box
-      component="button"
-      type="button"
-      onClick={onClick}
-      sx={{
-        flex: 1,
-        textAlign: 'left',
-        p: 2,
-        borderRadius: 2,
-        border: 1,
-        borderColor: active ? 'primary.main' : 'divider',
-        bgcolor: active ? 'action.selected' : 'background.paper',
-        cursor: 'pointer',
-        font: 'inherit',
-        color: 'inherit',
-        '&:active': { transform: 'scale(0.97)' },
-        transition: 'transform 100ms ease-out',
-        '@media (prefers-reduced-motion: reduce)': {
-          transition: 'none',
-          '&:active': { transform: 'none' },
-        },
-      }}
-    >
-      <Stack direction="row" spacing={1} alignItems="center" sx={{ mb: 1 }}>
-        <TranslateIcon fontSize="small" color="action" />
-        <Typography variant="subtitle2" sx={{ letterSpacing: '-0.01em' }}>
-          {title}
-        </Typography>
-      </Stack>
-      <Typography variant="h5" sx={{ fontWeight: 650, letterSpacing: '-0.02em' }}>
-        {learned}
-        <Typography component="span" variant="body2" color="text.secondary">
-          {' '}
-          / {total} learned
-        </Typography>
-      </Typography>
-      <LinearProgress
-        variant="determinate"
-        value={pct}
-        sx={{ mt: 1.25, height: 6, borderRadius: 3 }}
-      />
-    </Box>
   );
 };
 

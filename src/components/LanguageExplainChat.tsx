@@ -271,12 +271,8 @@ const LanguageExplainChat: React.FC = () => {
 
   return (
     <Box>
-      <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 0.5 }}>
-        Vocabulary coach
-      </Typography>
-      <Typography variant="body2" color="text.secondary" sx={{ mb: 1.5, letterSpacing: 0 }}>
-        Type a Chinese word you know — get a Chinese dictionary-style gloss for the German
-        headword, EN/JA alternatives, and one-click save with multiple links.
+      <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1.5 }}>
+        Search
       </Typography>
 
       {banner ? (
