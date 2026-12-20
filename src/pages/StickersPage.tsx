@@ -237,8 +237,10 @@ const StickersPage: React.FC = () => {
           aria-label="upload"
           sx={{
             position: 'fixed',
-            top: 80,
-            right: 65,
+            top: 'calc(72px + var(--safe-area-inset-top))',
+            right: 'calc(16px + var(--safe-area-inset-right))',
+            touchAction: 'manipulation',
+            zIndex: (t) => t.zIndex.fab,
           }}
           onClick={() => setUploadDialogOpen(true)}
         >

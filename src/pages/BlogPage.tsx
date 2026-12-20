@@ -13,11 +13,13 @@ import {
   Pagination
 } from '@mui/material';
 import { Search as SearchIcon } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import AnimatedCard from '../components/AnimatedCard';
 import { getBlogPosts, Post } from '../utils/markdownLoader';
+import { scrollWindowTo } from '../utils/scroll';
 
 const BlogPage: React.FC = () => {
+  const prefersReducedMotion = useReducedMotion();
   const [posts, setPosts] = useState<Post[]>([]);
   const [filteredPosts, setFilteredPosts] = useState<Post[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -80,9 +82,10 @@ const BlogPage: React.FC = () => {
     );
   };
 
-  const handlePageChange = (event: React.ChangeEvent<unknown>, value: number): void => {
+  const handlePageChange = (_event: React.ChangeEvent<unknown>, value: number): void => {
     setCurrentPage(value);
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    if (prefersReducedMotion) scrollWindowTo(0);
+    else window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   // Calculate pagination
@@ -94,9 +97,9 @@ const BlogPage: React.FC = () => {
   return (
     <Container maxWidth="lg">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        initial={prefersReducedMotion ? false : { opacity: 0 }}
+        animate={{ opacity: 1 }}
+        transition={prefersReducedMotion ? { duration: 0 } : { duration: 0.35 }}
       >
         <Typography 
           variant="h2" 

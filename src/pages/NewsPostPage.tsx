@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { 
   Box, 
@@ -19,6 +19,7 @@ import {
 import { motion } from 'framer-motion';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { getNewsPosts, Post } from '../utils/markdownLoader';
+import { scrollWindowTo } from '../utils/scroll';
 
 interface RouteParams {
   id: string;
@@ -30,6 +31,10 @@ const NewsPostPage: React.FC = () => {
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    scrollWindowTo(0);
+  }, [id]);
 
   useEffect(() => {
     async function fetchPost(): Promise<void> {

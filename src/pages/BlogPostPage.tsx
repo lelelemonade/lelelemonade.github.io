@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useLayoutEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { 
   Box, 
@@ -22,6 +22,7 @@ import {
 import { motion } from 'framer-motion';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { getBlogPosts, Post } from '../utils/markdownLoader';
+import { scrollWindowTo } from '../utils/scroll';
 import avatarImage from '../assets/images/me.jpg';
 
 interface BlogPostWithTags extends Post {
@@ -38,6 +39,10 @@ const BlogPostPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [relatedPosts, setRelatedPosts] = useState<BlogPostWithTags[]>([]);
   const [error, setError] = useState<string | null>(null);
+
+  useLayoutEffect(() => {
+    scrollWindowTo(0);
+  }, [id]);
 
   useEffect(() => {
     async function fetchPost(): Promise<void> {

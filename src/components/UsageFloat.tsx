@@ -139,12 +139,13 @@ const UsageFloat: React.FC = () => {
     <Box
       sx={{
         position: 'fixed',
-        left: 16,
-        bottom: 16,
+        left: 'calc(16px + var(--safe-area-inset-left))',
+        bottom: 'calc(16px + var(--safe-area-inset-bottom))',
         zIndex: (t) => t.zIndex.fab - 1,
         maxWidth: collapsed ? 128 : 280,
-        width: collapsed ? 'auto' : 'calc(100vw - 32px)',
+        width: collapsed ? 'auto' : 'calc(100vw - 32px - var(--safe-area-inset-left) - var(--safe-area-inset-right))',
         pointerEvents: 'auto',
+        touchAction: 'manipulation',
       }}
     >
       <motion.div
