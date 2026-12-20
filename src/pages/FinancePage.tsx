@@ -1,0 +1,548 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  Alert,
+  Box,
+  Button,
+  Chip,
+  CircularProgress,
+  Container,
+  Drawer,
+  FormControl,
+  MenuItem,
+  Select,
+  Snackbar,
+  Stack,
+  Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  Typography,
+  useTheme,
+} from '@mui/material';
+import { CloudUpload as CloudUploadIcon } from '@mui/icons-material';
+import ReactECharts from 'echarts-for-react';
+import { motion, useReducedMotion } from 'framer-motion';
+import { tryPasskeyAdminLogin } from '../utils/authService';
+import {
+  fetchFinanceOverview,
+  fetchFinanceTransactions,
+  importFinanceStatement,
+  patchFinanceTransaction,
+  type FinanceOverview,
+  type FinanceTransaction,
+} from '../utils/financeApi';
+import { FINANCE_CATEGORIES, type FinanceCategory } from '../utils/financeCategorize';
+import { parseSparkasseKontoauszug, sha256Hex } from '../utils/financePdfParser';
+import { uploadFinancePdf } from '../utils/financeR2';
+import { appleSpring, fadeUp, pressScale } from '../utils/motion';
+
+function formatEur(cents: number): string {
+  return new Intl.NumberFormat('de-DE', {
+    style: 'currency',
+    currency: 'EUR',
+  }).format(cents / 100);
+}
+
+function monthLabel(month: string): string {
+  const [y, m] = month.split('-');
+  if (!y || !m) return month;
+  return `${m}/${y}`;
+}
+
+const FinancePage: React.FC = () => {
+  const theme = useTheme();
+  const prefersReducedMotion = useReducedMotion();
+  const [authed, setAuthed] = useState(false);
+  const [authChecking, setAuthChecking] = useState(true);
+  const [loading, setLoading] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [overview, setOverview] = useState<FinanceOverview | null>(null);
+  const [transactions, setTransactions] = useState<FinanceTransaction[]>([]);
+  const [selected, setSelected] = useState<FinanceTransaction | null>(null);
+  const [notification, setNotification] = useState<{
+    message: string;
+    severity: 'success' | 'error' | 'info';
+  } | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [nextOverview, nextTxns] = await Promise.all([
+        fetchFinanceOverview(),
+        fetchFinanceTransactions({ limit: 400 }),
+      ]);
+      setOverview(nextOverview);
+      setTransactions(nextTxns);
+    } catch (err) {
+      setNotification({
+        message: err instanceof Error ? err.message : 'Failed to load finance data',
+        severity: 'error',
+      });
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const session = await tryPasskeyAdminLogin({ interactive: false });
+      if (cancelled) return;
+      setAuthed(!!session);
+      setAuthChecking(false);
+      if (session) {
+        await refresh();
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [refresh]);
+
+  const unlock = async () => {
+    const session = await tryPasskeyAdminLogin({ interactive: true });
+    setAuthed(!!session);
+    if (session) {
+      window.dispatchEvent(new Event('zhongli-admin-session'));
+      await refresh();
+    }
+  };
+
+  const onUploadFiles = async (files: FileList | null) => {
+    if (!files || files.length === 0) return;
+    setUploading(true);
+    try {
+      let imported = 0;
+      let duplicated = 0;
+      for (const file of Array.from(files)) {
+        if (!file.name.toLowerCase().endsWith('.pdf')) {
+          throw new Error(`Not a PDF: ${file.name}`);
+        }
+        const buffer = await file.arrayBuffer();
+        const hash = await sha256Hex(buffer);
+        const parsed = await parseSparkasseKontoauszug(new Blob([buffer]), file.name);
+        if (parsed.transactions.length === 0) {
+          throw new Error(`No transactions found in ${file.name}`);
+        }
+        const r2Key = await uploadFinancePdf({
+          file: new Blob([buffer], { type: 'application/pdf' }),
+          filename: file.name,
+          contentSha256: hash,
+        });
+        const result = await importFinanceStatement({
+          r2Key,
+          contentSha256: hash,
+          parsed,
+        });
+        if (result.duplicated) duplicated += 1;
+        else imported += 1;
+      }
+      setNotification({
+        message: `Imported ${imported} statement(s)${duplicated ? `, skipped ${duplicated} duplicate(s)` : ''}`,
+        severity: 'success',
+      });
+      await refresh();
+    } catch (err) {
+      setNotification({
+        message: err instanceof Error ? err.message : 'Upload failed',
+        severity: 'error',
+      });
+    } finally {
+      setUploading(false);
+    }
+  };
+
+  const chartText = theme.palette.text.primary;
+  const chartMuted = theme.palette.text.secondary;
+  const chartSplit = theme.palette.divider;
+
+  const spendOption = useMemo(() => {
+    const months = overview?.monthly_spend.map((r) => monthLabel(r.month)) ?? [];
+    const values = overview?.monthly_spend.map((r) => r.spend_cents / 100) ?? [];
+    return {
+      backgroundColor: 'transparent',
+      textStyle: { color: chartText },
+      tooltip: { trigger: 'axis', valueFormatter: (v: number) => formatEur(Math.round(v * 100)) },
+      grid: { left: 48, right: 16, top: 28, bottom: 36 },
+      xAxis: { type: 'category', data: months, axisLabel: { color: chartMuted } },
+      yAxis: { type: 'value', axisLabel: { color: chartMuted }, splitLine: { lineStyle: { color: chartSplit } } },
+      series: [
+        {
+          type: 'bar',
+          data: values,
+          itemStyle: { color: theme.palette.primary.main, borderRadius: [6, 6, 0, 0] },
+        },
+      ],
+    };
+  }, [overview, chartText, chartMuted, chartSplit, theme.palette.primary.main]);
+
+  const categoryOption = useMemo(() => {
+    const data =
+      overview?.category_totals.map((r) => ({
+        name: r.category,
+        value: r.spend_cents / 100,
+      })) ?? [];
+    return {
+      backgroundColor: 'transparent',
+      textStyle: { color: chartText },
+      tooltip: { trigger: 'item', valueFormatter: (v: number) => formatEur(Math.round(v * 100)) },
+      legend: { bottom: 0, textStyle: { color: chartMuted } },
+      series: [
+        {
+          type: 'pie',
+          radius: ['42%', '68%'],
+          data,
+          label: { color: chartText },
+        },
+      ],
+    };
+  }, [overview, chartText, chartMuted]);
+
+  const balanceOption = useMemo(() => {
+    const months = overview?.monthly_balances.map((r) => monthLabel(r.month)) ?? [];
+    const values = overview?.monthly_balances.map((r) => r.balance_cents / 100) ?? [];
+    return {
+      backgroundColor: 'transparent',
+      textStyle: { color: chartText },
+      tooltip: { trigger: 'axis', valueFormatter: (v: number) => formatEur(Math.round(v * 100)) },
+      grid: { left: 56, right: 16, top: 28, bottom: 36 },
+      xAxis: { type: 'category', data: months, axisLabel: { color: chartMuted } },
+      yAxis: { type: 'value', axisLabel: { color: chartMuted }, splitLine: { lineStyle: { color: chartSplit } } },
+      series: [
+        {
+          type: 'line',
+          smooth: true,
+          data: values,
+          areaStyle: { opacity: 0.12 },
+          itemStyle: { color: theme.palette.success.main },
+        },
+      ],
+    };
+  }, [overview, chartText, chartMuted, chartSplit, theme.palette.success.main]);
+
+  const stackedOption = useMemo(() => {
+    const months = Array.from(
+      new Set(overview?.category_by_month.map((r) => r.month) ?? []),
+    ).sort();
+    const categories = FINANCE_CATEGORIES;
+    return {
+      backgroundColor: 'transparent',
+      textStyle: { color: chartText },
+      tooltip: { trigger: 'axis' },
+      legend: { bottom: 0, textStyle: { color: chartMuted } },
+      grid: { left: 48, right: 16, top: 28, bottom: 56 },
+      xAxis: {
+        type: 'category',
+        data: months.map(monthLabel),
+        axisLabel: { color: chartMuted },
+      },
+      yAxis: {
+        type: 'value',
+        axisLabel: { color: chartMuted },
+        splitLine: { lineStyle: { color: chartSplit } },
+      },
+      series: categories.map((category) => ({
+        name: category,
+        type: 'bar',
+        stack: 'spend',
+        data: months.map((month) => {
+          const row = overview?.category_by_month.find(
+            (r) => r.month === month && r.category === category,
+          );
+          return (row?.spend_cents ?? 0) / 100;
+        }),
+      })),
+    };
+  }, [overview, chartText, chartMuted, chartSplit]);
+
+  if (authChecking) {
+    return (
+      <Container maxWidth="lg" sx={{ py: 8, display: 'flex', justifyContent: 'center' }}>
+        <CircularProgress size={28} />
+      </Container>
+    );
+  }
+
+  if (!authed) {
+    return (
+      <Container maxWidth="sm" sx={{ py: { xs: 6, md: 10 } }}>
+        <motion.div {...(prefersReducedMotion ? {} : fadeUp())}>
+          <Typography variant="h3" sx={{ fontWeight: 700, letterSpacing: '-0.03em', mb: 1.5 }}>
+            Finance
+          </Typography>
+          <Typography color="text.secondary" sx={{ mb: 3 }}>
+            This tab is locked. Shift+click the site title in the header, or unlock here with your
+            passkey.
+          </Typography>
+          <motion.div {...pressScale}>
+            <Button variant="contained" onClick={unlock}>
+              Unlock with passkey
+            </Button>
+          </motion.div>
+        </motion.div>
+      </Container>
+    );
+  }
+
+  return (
+    <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, pb: 10 }}>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        justifyContent="space-between"
+        alignItems={{ xs: 'stretch', sm: 'flex-end' }}
+        spacing={2}
+        sx={{ mb: 3 }}
+      >
+        <Box>
+          <Typography variant="h3" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
+            Finance
+          </Typography>
+          <Typography color="text.secondary">
+            {overview
+              ? `${overview.statement_count} statements · ${overview.transaction_count} transactions`
+              : 'Sparkasse Kontoauszug PDFs'}
+          </Typography>
+        </Box>
+        <motion.label {...pressScale} style={{ display: 'inline-flex', alignSelf: 'center' }}>
+          <Button
+            component="span"
+            variant="contained"
+            startIcon={uploading ? <CircularProgress size={16} color="inherit" /> : <CloudUploadIcon />}
+            disabled={uploading}
+            sx={{ alignSelf: { xs: 'stretch', sm: 'center' } }}
+          >
+            Upload PDF
+          </Button>
+          <input
+            hidden
+            type="file"
+            accept="application/pdf,.pdf"
+            multiple
+            disabled={uploading}
+            onChange={(e) => {
+              void onUploadFiles(e.target.files);
+              e.target.value = '';
+            }}
+          />
+        </motion.label>
+      </Stack>
+
+      {loading && !overview ? (
+        <Box sx={{ display: 'flex', justifyContent: 'center', py: 8 }}>
+          <CircularProgress size={28} />
+        </Box>
+      ) : (
+        <Stack spacing={3}>
+          <Box
+            sx={{
+              display: 'grid',
+              gap: 2,
+              gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' },
+            }}
+          >
+            <ChartCard title="Spend per month">
+              <ReactECharts option={spendOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+            </ChartCard>
+            <ChartCard title="Category breakdown">
+              <ReactECharts option={categoryOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+            </ChartCard>
+            <ChartCard title="Monthly remaining balance">
+              <ReactECharts option={balanceOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+            </ChartCard>
+            <ChartCard title="Spend by category over time">
+              <ReactECharts option={stackedOption} style={{ height: 280 }} opts={{ renderer: 'svg' }} />
+            </ChartCard>
+          </Box>
+
+          <Box>
+            <Typography variant="h5" sx={{ fontWeight: 650, letterSpacing: '-0.02em', mb: 1.5 }}>
+              Subscriptions
+            </Typography>
+            {overview && overview.subscriptions.length > 0 ? (
+              <Stack direction="row" flexWrap="wrap" gap={1}>
+                {overview.subscriptions.map((sub) => (
+                  <Chip
+                    key={sub.payee}
+                    label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
+                    variant="outlined"
+                  />
+                ))}
+              </Stack>
+            ) : (
+              <Typography color="text.secondary">No subscriptions detected yet.</Typography>
+            )}
+          </Box>
+
+          <Box>
+            <Typography variant="h5" sx={{ fontWeight: 650, letterSpacing: '-0.02em', mb: 1.5 }}>
+              Transactions
+            </Typography>
+            <Box sx={{ overflowX: 'auto', borderRadius: 3, border: '1px solid', borderColor: 'divider' }}>
+              <Table size="small">
+                <TableHead>
+                  <TableRow>
+                    <TableCell>Date</TableCell>
+                    <TableCell>Payee</TableCell>
+                    <TableCell>Category</TableCell>
+                    <TableCell align="right">Amount</TableCell>
+                    <TableCell align="center">Sub</TableCell>
+                  </TableRow>
+                </TableHead>
+                <TableBody>
+                  {transactions.map((txn) => (
+                    <TableRow
+                      key={txn.id}
+                      hover
+                      sx={{ cursor: 'pointer' }}
+                      onClick={() => setSelected(txn)}
+                    >
+                      <TableCell>{txn.booking_date ?? '—'}</TableCell>
+                      <TableCell sx={{ maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                        {txn.payee ?? txn.description ?? '—'}
+                      </TableCell>
+                      <TableCell>
+                        <FormControl size="small" fullWidth onClick={(e) => e.stopPropagation()}>
+                          <Select
+                            value={txn.category}
+                            onChange={async (e) => {
+                              const category = e.target.value as FinanceCategory;
+                              try {
+                                const updated = await patchFinanceTransaction(txn.id, { category });
+                                setTransactions((prev) =>
+                                  prev.map((t) => (t.id === txn.id ? updated : t)),
+                                );
+                                await refresh();
+                              } catch (err) {
+                                setNotification({
+                                  message: err instanceof Error ? err.message : 'Update failed',
+                                  severity: 'error',
+                                });
+                              }
+                            }}
+                          >
+                            {FINANCE_CATEGORIES.map((c) => (
+                              <MenuItem key={c} value={c}>
+                                {c}
+                              </MenuItem>
+                            ))}
+                          </Select>
+                        </FormControl>
+                      </TableCell>
+                      <TableCell
+                        align="right"
+                        sx={{ color: txn.amount_cents < 0 ? 'error.main' : 'success.main', fontVariantNumeric: 'tabular-nums' }}
+                      >
+                        {formatEur(txn.amount_cents)}
+                      </TableCell>
+                      <TableCell align="center" onClick={(e) => e.stopPropagation()}>
+                        <Switch
+                          size="small"
+                          checked={txn.is_subscription}
+                          onChange={async (_, checked) => {
+                            try {
+                              const updated = await patchFinanceTransaction(txn.id, {
+                                is_subscription: checked,
+                              });
+                              setTransactions((prev) =>
+                                prev.map((t) => (t.id === txn.id ? updated : t)),
+                              );
+                              await refresh();
+                            } catch (err) {
+                              setNotification({
+                                message: err instanceof Error ? err.message : 'Update failed',
+                                severity: 'error',
+                              });
+                            }
+                          }}
+                        />
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </Box>
+          </Box>
+        </Stack>
+      )}
+
+      <Drawer
+        anchor="right"
+        open={!!selected}
+        onClose={() => setSelected(null)}
+        PaperProps={{
+          sx: {
+            width: { xs: '100%', sm: 420 },
+            p: 2.5,
+            pt: 'calc(16px + var(--safe-area-inset-top))',
+            pb: 'calc(16px + var(--safe-area-inset-bottom))',
+          },
+        }}
+      >
+        {selected && (
+          <Stack spacing={1.5}>
+            <Typography variant="h6" sx={{ fontWeight: 650, letterSpacing: '-0.02em' }}>
+              Transaction
+            </Typography>
+            <Typography variant="body2" color="text.secondary">
+              {selected.booking_date ?? '—'} · {formatEur(selected.amount_cents)}
+            </Typography>
+            <Typography sx={{ whiteSpace: 'pre-wrap' }}>{selected.description}</Typography>
+            <Typography variant="subtitle2" sx={{ mt: 1 }}>
+              Raw (lossless)
+            </Typography>
+            <Box
+              component="pre"
+              sx={{
+                m: 0,
+                p: 1.5,
+                borderRadius: 2,
+                bgcolor: 'action.hover',
+                overflow: 'auto',
+                fontSize: 12,
+              }}
+            >
+              {JSON.stringify(selected.raw, null, 2)}
+            </Box>
+          </Stack>
+        )}
+      </Drawer>
+
+      <Snackbar
+        open={!!notification}
+        autoHideDuration={5000}
+        onClose={() => setNotification(null)}
+        anchorOrigin={{ vertical: 'bottom', horizontal: 'center' }}
+      >
+        {notification ? (
+          <Alert severity={notification.severity} onClose={() => setNotification(null)} variant="filled">
+            {notification.message}
+          </Alert>
+        ) : undefined}
+      </Snackbar>
+    </Container>
+  );
+};
+
+const ChartCard: React.FC<{ title: string; children: React.ReactNode }> = ({ title, children }) => (
+  <Box
+    component={motion.div}
+    layout
+    transition={appleSpring.default}
+    sx={{
+      p: 2,
+      borderRadius: 3,
+      border: '1px solid',
+      borderColor: 'divider',
+      bgcolor: 'background.paper',
+    }}
+  >
+    <Typography variant="subtitle1" sx={{ fontWeight: 650, letterSpacing: '-0.015em', mb: 1 }}>
+      {title}
+    </Typography>
+    {children}
+  </Box>
+);
+
+export default FinancePage;

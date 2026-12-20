@@ -25,6 +25,7 @@ import {
   Newspaper as NewsIcon, 
   EmojiEmotions as StickerIcon,
   Apps as GalleryIcon,
+  AccountBalanceWallet as FinanceIcon,
   Translate as TranslateIcon,
   DarkMode as DarkModeIcon, 
   LightMode as LightModeIcon,
@@ -35,6 +36,7 @@ import { useTheme } from '../hooks/useTheme';
 import { pageTransition } from '../utils/motion';
 import { scrollWindowTo } from '../utils/scroll';
 import SpeechFailureDialog from '../components/SpeechFailureDialog';
+import { tryPasskeyAdminLogin } from '../utils/authService';
 
 const safeBottomFab = {
   position: 'fixed' as const,
@@ -47,6 +49,7 @@ interface NavItem {
   name: string;
   path: string;
   icon: React.ReactNode;
+  requiresSession?: boolean;
 }
 
 const navItems: NavItem[] = [
@@ -56,6 +59,7 @@ const navItems: NavItem[] = [
   { name: 'Stickers', path: '/stickers', icon: <StickerIcon fontSize="small" /> },
   { name: 'Languages', path: '/languages', icon: <TranslateIcon fontSize="small" /> },
   { name: 'Gallery', path: '/gallery', icon: <GalleryIcon fontSize="small" /> },
+  { name: 'Finance', path: '/finance', icon: <FinanceIcon fontSize="small" />, requiresSession: true },
 ];
 
 const MainLayout: React.FC = () => {
@@ -63,8 +67,11 @@ const MainLayout: React.FC = () => {
   const [mobileOpen, setMobileOpen] = useState<boolean>(false);
   const [scrolled, setScrolled] = useState<boolean>(false);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
+  const [hasAdminSession, setHasAdminSession] = useState<boolean>(false);
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
+
+  const visibleNavItems = navItems.filter((item) => !item.requiresSession || hasAdminSession);
 
   useEffect(() => {
     const handleScroll = (): void => {
@@ -77,6 +84,37 @@ const MainLayout: React.FC = () => {
       window.removeEventListener('scroll', handleScroll);
     };
   }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    const probe = async (): Promise<void> => {
+      const session = await tryPasskeyAdminLogin({ interactive: false });
+      if (!cancelled) setHasAdminSession(!!session);
+    };
+    void probe();
+    const onSession = (): void => {
+      void probe();
+    };
+    window.addEventListener('zhongli-admin-session', onSession);
+    window.addEventListener('storage', onSession);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('zhongli-admin-session', onSession);
+      window.removeEventListener('storage', onSession);
+    };
+  }, []);
+
+  const handleBrandClick = async (
+    event: React.MouseEvent<HTMLAnchorElement>,
+  ): Promise<void> => {
+    if (!event.shiftKey || hasAdminSession) return;
+    event.preventDefault();
+    const session = await tryPasskeyAdminLogin({ interactive: true });
+    setHasAdminSession(!!session);
+    if (session) {
+      window.dispatchEvent(new Event('zhongli-admin-session'));
+    }
+  };
 
   const handleDrawerToggle = (): void => {
     setMobileOpen(!mobileOpen);
@@ -105,7 +143,7 @@ const MainLayout: React.FC = () => {
         ZhongLi Shen
       </Typography>
       <List sx={{ px: 1 }}>
-        {navItems.map((item) => (
+        {visibleNavItems.map((item) => (
             <ListItem disablePadding key={item.name} sx={{ mb: 0.5 }}>
                 <ListItemButton
                     component={Link}
@@ -184,6 +222,8 @@ const MainLayout: React.FC = () => {
               variant="h6"
               component={Link}
               to="/"
+              onClick={handleBrandClick}
+              title="Shift+click to unlock admin"
               sx={{
                 flexGrow: 1,
                 fontWeight: 700,
@@ -199,7 +239,7 @@ const MainLayout: React.FC = () => {
             </Typography>
             
             <Box sx={{ display: { xs: 'none', md: 'flex' }, alignItems: 'center', gap: 0.25 }}>
-              {navItems.map((item) => {
+              {visibleNavItems.map((item) => {
                 const active = location.pathname === item.path;
                 return (
                   <Button
