@@ -22,7 +22,7 @@ import {
   WordForm,
   WordSense,
 } from '../utils/languagesApi';
-import { appleSpring, pressScale } from '../utils/motion';
+import { pressScale } from '../utils/motion';
 import SpeakButton from './SpeakButton';
 
 interface SenseDraft {
