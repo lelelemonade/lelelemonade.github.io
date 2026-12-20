@@ -46,6 +46,7 @@ import {
   rememberLanguagesHighlight,
   takeLanguagesHighlight,
 } from '../utils/languagesListNav';
+import { scrollElementIntoViewInstant, scrollWindowTo } from '../utils/scroll';
 import LanguageExplainChat from '../components/LanguageExplainChat';
 import ManualAddWordDialog from '../components/ManualAddWordDialog';
 import SpeakButton from '../components/SpeakButton';
@@ -242,17 +243,16 @@ const LanguagesPage: React.FC = () => {
     pendingScroll.current = null;
     restoredRef.current = true;
 
-    if (highlight) {
-      const el = document.querySelector<HTMLElement>(`[data-word-id="${CSS.escape(highlight)}"]`);
-      if (el) {
-        el.scrollIntoView({ block: 'center', behavior: 'auto' });
-        setHighlightId(highlight);
-        return;
-      }
-    }
+    // Prefer the exact saved window scroll (stable on Safari/Chrome). Only fall
+    // back to scrolling the card into view when we have no Y — never center, which
+    // fights the stored position and reads as "weird scrolling" on back.
     if (y != null && !Number.isNaN(y)) {
-      window.scrollTo({ top: y, behavior: 'auto' });
+      scrollWindowTo(y);
+    } else if (highlight) {
+      const el = document.querySelector<HTMLElement>(`[data-word-id="${CSS.escape(highlight)}"]`);
+      if (el) scrollElementIntoViewInstant(el, 'nearest');
     }
+    if (highlight) setHighlightId(highlight);
   }, [loading, words]);
 
   useEffect(() => {
@@ -345,10 +345,10 @@ const LanguagesPage: React.FC = () => {
   const methodBody = stripFrontmatter(methodMarkdown);
 
   return (
-    <Container maxWidth="md" sx={{ py: { xs: 3, md: 5 } }}>
+    <Container maxWidth="md" sx={{ py: { xs: 0, md: 1 }, px: { xs: 0, sm: 0 } }}>
       <Box
         component={motion.div}
-        {...(prefersReducedMotion ? {} : fadeUp(0))}
+        {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0))}
         sx={{ mb: 3 }}
       >
         <Typography
@@ -371,7 +371,7 @@ const LanguagesPage: React.FC = () => {
 
       <Stack
         component={motion.div}
-        {...(prefersReducedMotion ? {} : fadeUp(0.05))}
+        {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0.05))}
         direction={{ xs: 'column', sm: 'row' }}
         spacing={2}
         sx={{ mb: 3 }}
@@ -401,7 +401,7 @@ const LanguagesPage: React.FC = () => {
 
       <Box
         component={motion.div}
-        {...(prefersReducedMotion ? {} : fadeUp(0.08))}
+        {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0.08))}
         sx={{
           mb: 4,
           p: { xs: 2, sm: 2.5 },
@@ -506,7 +506,14 @@ const LanguagesPage: React.FC = () => {
       ) : words.length === 0 ? (
         <Alert severity="info">No words yet.</Alert>
       ) : (
-        <Stack spacing={1}>
+        <Stack
+          spacing={1}
+          sx={{
+            pb: canWrite
+              ? 'calc(88px + var(--safe-area-inset-bottom))'
+              : 'calc(24px + var(--safe-area-inset-bottom))',
+          }}
+        >
           {words.map((word, i) => {
             const isHighlighted = highlightId === word.id;
             return (
@@ -637,10 +644,11 @@ const LanguagesPage: React.FC = () => {
             onClick={() => setAddOpen(true)}
             sx={{
               position: 'fixed',
-              bottom: 24,
-              right: 24,
+              bottom: 'calc(24px + var(--safe-area-inset-bottom))',
+              right: 'calc(16px + var(--safe-area-inset-right))',
               textTransform: 'none',
               letterSpacing: 0,
+              touchAction: 'manipulation',
               '&:active': { transform: 'scale(0.97)' },
               '@media (prefers-reduced-motion: reduce)': {
                 '&:active': { transform: 'none' },

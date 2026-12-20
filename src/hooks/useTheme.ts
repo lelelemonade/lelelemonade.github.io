@@ -60,10 +60,12 @@ export function useTheme(): UseThemeReturn {
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', mode);
     const themeColor = mode === 'dark' ? '#000000' : '#f5f5f7';
-    const meta = document.querySelector('meta[name="theme-color"]');
-    if (meta) {
+    // Update every theme-color meta (including media-query variants) so Safari /
+    // Chrome bars and installed PWAs stay in sync with the in-app toggle.
+    document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
       meta.setAttribute('content', themeColor);
-    }
+    });
+    document.body.style.backgroundColor = themeColor;
   }, [mode]);
 
   const theme = useMemo(
@@ -204,11 +206,13 @@ export function useTheme(): UseThemeReturn {
                     ? '0 2px 16px rgba(0, 0, 0, 0.35)'
                     : '0 2px 16px rgba(0, 0, 0, 0.04)',
                 transition: 'transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1)',
-                '&:hover': {
-                  boxShadow:
-                    mode === 'dark'
-                      ? '0 8px 28px rgba(0, 0, 0, 0.45)'
-                      : '0 8px 28px rgba(0, 0, 0, 0.08)',
+                '@media (hover: hover)': {
+                  '&:hover': {
+                    boxShadow:
+                      mode === 'dark'
+                        ? '0 8px 28px rgba(0, 0, 0, 0.45)'
+                        : '0 8px 28px rgba(0, 0, 0, 0.08)',
+                  },
                 },
               },
             },

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
   Box,
@@ -37,6 +37,7 @@ import {
   WiktionaryResult,
 } from '../utils/languagesApi';
 import { fadeUp } from '../utils/motion';
+import { scrollWindowTo } from '../utils/scroll';
 import {
   WikiHtml,
   extractWikiSenses,
@@ -58,6 +59,10 @@ const LanguageWordPage: React.FC = () => {
   const [word, setWord] = useState<WordDetail | null>(null);
   const [loading, setLoading] = useState(true);
   const [canWrite, setCanWrite] = useState(false);
+
+  useLayoutEffect(() => {
+    scrollWindowTo(0);
+  }, [id]);
   const [authReady, setAuthReady] = useState(false);
   const [wiki, setWiki] = useState<WiktionaryResult | null>(null);
   const [wikiLoading, setWikiLoading] = useState(false);
@@ -281,10 +286,10 @@ const LanguageWordPage: React.FC = () => {
   const wikiExamples = normalizeWikiExamples(wiki?.examples, word.language);
 
   return (
-    <Container maxWidth="sm" sx={{ py: { xs: 3, md: 5 } }}>
+    <Container maxWidth="sm" sx={{ py: { xs: 0, md: 1 }, px: { xs: 0, sm: 0 } }}>
       <Button
         startIcon={<ArrowBack />}
-        sx={{ mb: 2 }}
+        sx={{ mb: 2, touchAction: 'manipulation', ml: -1 }}
         onClick={() => {
           if (id) rememberLanguagesHighlight(id);
           void navigate('/languages');

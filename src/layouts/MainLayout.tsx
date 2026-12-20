@@ -33,7 +33,15 @@ import {
 import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from '../hooks/useTheme';
 import { pageTransition } from '../utils/motion';
+import { scrollWindowTo } from '../utils/scroll';
 import SpeechFailureDialog from '../components/SpeechFailureDialog';
+
+const safeBottomFab = {
+  position: 'fixed' as const,
+  bottom: 'calc(24px + var(--safe-area-inset-bottom))',
+  right: 'calc(16px + var(--safe-area-inset-right))',
+  zIndex: 1000,
+};
 
 interface NavItem {
   name: string;
@@ -75,10 +83,11 @@ const MainLayout: React.FC = () => {
   };
 
   const scrollToTop = (): void => {
-    window.scrollTo({
-      top: 0,
-      behavior: prefersReducedMotion ? 'auto' : 'smooth'
-    });
+    if (prefersReducedMotion) {
+      scrollWindowTo(0);
+      return;
+    }
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const drawer = (
@@ -130,10 +139,17 @@ const MainLayout: React.FC = () => {
   return (
     <ThemeProvider theme={theme as Theme}>
       <CssBaseline />
-      <Box sx={{ display: 'flex', flexDirection: 'column', minHeight: '100vh' }}>
+      <Box
+        sx={{
+          display: 'flex',
+          flexDirection: 'column',
+          minHeight: '100dvh',
+        }}
+      >
         <AppBar 
           position="sticky" 
           sx={{
+            top: 0,
             backgroundColor: scrolled
               ? (isDark ? 'rgba(28, 28, 30, 0.72)' : 'rgba(255, 255, 255, 0.72)')
               : (isDark ? 'rgba(0, 0, 0, 0.4)' : 'rgba(245, 245, 247, 0.65)'),
@@ -145,6 +161,7 @@ const MainLayout: React.FC = () => {
               : '1px solid transparent',
             transition: 'background-color 0.3s ease, border-color 0.3s ease',
             color: 'text.primary',
+            pt: 'var(--safe-area-inset-top)',
             '@media (prefers-reduced-transparency: reduce)': {
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
@@ -153,13 +170,13 @@ const MainLayout: React.FC = () => {
           }}
           elevation={0}
         >
-          <Toolbar sx={{ minHeight: { xs: 56, md: 64 } }}>
+          <Toolbar sx={{ minHeight: { xs: 56, md: 64 }, touchAction: 'manipulation' }}>
             <IconButton
               color="inherit"
               aria-label="open drawer"
               edge="start"
               onClick={handleDrawerToggle}
-              sx={{ mr: 1, display: { md: 'none' } }}
+              sx={{ mr: 1, display: { md: 'none' }, touchAction: 'manipulation' }}
             >
               <MenuIcon />
             </IconButton>
@@ -244,6 +261,8 @@ const MainLayout: React.FC = () => {
               '& .MuiDrawer-paper': {
                 boxSizing: 'border-box',
                 width: 280,
+                pt: 'var(--safe-area-inset-top)',
+                pb: 'var(--safe-area-inset-bottom)',
                 backgroundColor: isDark ? 'rgba(28, 28, 30, 0.92)' : 'rgba(255, 255, 255, 0.92)',
                 backdropFilter: 'blur(24px) saturate(180%)',
                 WebkitBackdropFilter: 'blur(24px) saturate(180%)',
@@ -262,17 +281,21 @@ const MainLayout: React.FC = () => {
           component="main" 
           sx={{ 
             flexGrow: 1,
-            py: { xs: 3, md: 5 },
+            py: { xs: 2.5, md: 5 },
             px: { xs: 2, md: 4 },
+            pb: {
+              xs: 'calc(20px + var(--safe-area-inset-bottom))',
+              md: 5,
+            },
           }}
         >
-          <Container maxWidth="lg">
+          <Container maxWidth="lg" disableGutters sx={{ px: { xs: 0, sm: 0 } }}>
             <motion.div
               key={location.pathname}
-              initial={prefersReducedMotion ? { opacity: 0 } : pageTransition.initial}
-              animate={prefersReducedMotion ? { opacity: 1 } : pageTransition.animate}
-              exit={prefersReducedMotion ? { opacity: 0 } : pageTransition.exit}
-              transition={prefersReducedMotion ? { duration: 0.2 } : pageTransition.transition}
+              initial={prefersReducedMotion ? false : pageTransition.initial}
+              animate={pageTransition.animate}
+              exit={prefersReducedMotion ? undefined : pageTransition.exit}
+              transition={prefersReducedMotion ? { duration: 0.15 } : pageTransition.transition}
             >
               <Outlet />
             </motion.div>
@@ -283,6 +306,7 @@ const MainLayout: React.FC = () => {
           sx={{
             py: 4,
             px: 2,
+            pb: 'calc(32px + var(--safe-area-inset-bottom))',
             mt: 'auto',
             backgroundColor: 'transparent',
             borderTop: 1,
@@ -302,15 +326,7 @@ const MainLayout: React.FC = () => {
         </Box>
         <SpeechFailureDialog />
         <Zoom in={showScrollTop}>
-          <Box
-            role="presentation"
-            sx={{
-              position: 'fixed',
-              bottom: 24,
-              right: 24,
-              zIndex: 1000,
-            }}
-          >
+          <Box role="presentation" sx={safeBottomFab}>
             <Fab
               color="primary"
               size="medium"
@@ -319,6 +335,7 @@ const MainLayout: React.FC = () => {
               sx={{
                 width: 44,
                 height: 44,
+                touchAction: 'manipulation',
               }}
             >
               <KeyboardArrowUpIcon />

@@ -17,11 +17,15 @@ export const pressScale = {
   transition: { duration: 0.1, ease: 'easeOut' as const },
 };
 
+/**
+ * Opacity-only route transitions. Avoid translating Y — on iOS Safari/Chrome it
+ * fights scroll restoration when returning to long lists (Languages / Stickers).
+ */
 export const pageTransition = {
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  exit: { opacity: 0, y: -8 },
-  transition: appleSpring.default,
+  initial: { opacity: 0 },
+  animate: { opacity: 1 },
+  exit: { opacity: 0 },
+  transition: appleSpring.snappy,
 };
 
 export const fadeUp = (delay = 0) => ({
