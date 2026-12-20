@@ -468,8 +468,7 @@ const LanguagesPage: React.FC = () => {
           aria-expanded={Boolean(sortAnchor)}
           aria-label={`Filter and sort: ${LEARNED_OPTIONS.find((o) => o.value === learnedFilter)?.label ?? 'Unlearned'}, ${SORT_OPTIONS.find((o) => o.value === sort)?.label ?? 'Frequency'}`}
           component={motion.button}
-          whileTap={prefersReducedMotion ? undefined : pressScale}
-          transition={appleSpring.snappy}
+          {...(prefersReducedMotion ? {} : pressScale)}
           sx={{
             flexShrink: 0,
             textTransform: 'none',
