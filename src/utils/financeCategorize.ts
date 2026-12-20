@@ -151,9 +151,12 @@ export function looksLikeSubscription(text: string): boolean {
   return SUBSCRIPTION_HINTS.some((re) => re.test(text));
 }
 
-/** Collapse Abo/contract IDs so related subscription charges share one group. */
+/** Collapse Abo/contract IDs, SEPA //tails, and timestamps so related charges share one group. */
 export function scrubSubscriptionPayee(payee: string): string {
-  return payee
+  const head = payee.split('//')[0] ?? payee;
+  return head
+    .replace(/\b\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2})?\b/g, ' ')
+    .replace(/\b\d{4}-\d{2}-\d{2}\b/g, ' ')
     .replace(/\bAbo\s*\d+\b/gi, ' ')
     .replace(/\bzum\s+\d{2}\.\d{2}\.\d{4}\b/gi, ' ')
     .replace(/\b\d{6,}\b/g, ' ')
@@ -287,4 +290,72 @@ export function suggestRuleBackfill(
     }
   }
   return updates;
+}
+
+export interface SubscriptionGroupLike {
+  payee: string;
+  group_key: string;
+  typical_amount_cents: number;
+  last_booking_date: string | null;
+  charge_count: number;
+  monthly: Array<{ month: string; spend_cents: number }>;
+}
+
+/** Re-merge API subscription rows after stronger payee scrubbing (e.g. Urban Sports //tails). */
+export function mergeSubscriptionGroups<T extends SubscriptionGroupLike>(subs: T[]): T[] {
+  const groups = new Map<string, T>();
+
+  for (const sub of subs) {
+    const key = subscriptionGroupKey(sub.payee) || sub.group_key || '(unknown)';
+    const display = subscriptionDisplayName(sub.payee);
+    const existing = groups.get(key);
+    if (!existing) {
+      groups.set(key, {
+        ...sub,
+        payee: display,
+        group_key: key,
+        monthly: sub.monthly.map((m) => ({ ...m })),
+      });
+      continue;
+    }
+
+    const totalCharges = existing.charge_count + sub.charge_count;
+    const typical =
+      totalCharges > 0
+        ? Math.round(
+            (existing.typical_amount_cents * existing.charge_count +
+              sub.typical_amount_cents * sub.charge_count) /
+              totalCharges,
+          )
+        : existing.typical_amount_cents;
+
+    const byMonth = new Map(existing.monthly.map((m) => [m.month, m.spend_cents]));
+    for (const m of sub.monthly) {
+      byMonth.set(m.month, (byMonth.get(m.month) ?? 0) + m.spend_cents);
+    }
+
+    let last = existing.last_booking_date;
+    if (
+      sub.last_booking_date &&
+      (!last || sub.last_booking_date > last)
+    ) {
+      last = sub.last_booking_date;
+    }
+
+    groups.set(key, {
+      ...existing,
+      payee: display.length < existing.payee.length ? display : existing.payee,
+      typical_amount_cents: typical,
+      charge_count: totalCharges,
+      last_booking_date: last,
+      monthly: Array.from(byMonth.entries())
+        .map(([month, spend_cents]) => ({ month, spend_cents }))
+        .sort((a, b) => a.month.localeCompare(b.month)),
+    });
+  }
+
+  return Array.from(groups.values()).sort(
+    (a, b) =>
+      b.typical_amount_cents - a.typical_amount_cents || a.payee.localeCompare(b.payee),
+  );
 }
