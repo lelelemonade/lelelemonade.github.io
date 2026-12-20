@@ -27,6 +27,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { tryPasskeyAdminLogin } from '../utils/authService';
 import {
   bulkPatchFinanceTransactions,
+  classifyFinanceTransactions,
   fetchFinanceOverview,
   fetchFinanceTransactions,
   importFinanceStatement,
@@ -37,8 +38,9 @@ import {
 } from '../utils/financeApi';
 import {
   FINANCE_CATEGORIES,
+  FINANCE_SPEND_CATEGORIES,
   mergeSubscriptionGroups,
-  suggestRuleBackfill,
+  suggestSubscriptionBackfill,
   type FinanceCategory,
 } from '../utils/financeCategorize';
 import { parseSparkasseKontoauszug, sha256Hex } from '../utils/financePdfParser';
@@ -98,18 +100,41 @@ const FinancePage: React.FC = () => {
     }
   }, []);
 
-  const runRuleBackfill = useCallback(
+  const runAiBackfill = useCallback(
     async (txns: FinanceTransaction[]) => {
       if (backfillDone.current) return;
       backfillDone.current = true;
-      const updates = suggestRuleBackfill(txns);
-      if (updates.length === 0) return;
       try {
-        const updated = await bulkPatchFinanceTransactions(updates);
-        if (updated > 0) {
+        const hasOther = txns.some((t) => t.category === 'Other');
+        const subUpdates = suggestSubscriptionBackfill(txns);
+        let classifiedUpdated = 0;
+        const classifyPromise = (async () => {
+          if (!hasOther) return;
+          // API caps at 300/call; keep going until a pass updates nothing.
+          for (let i = 0; i < 10; i += 1) {
+            const batch = await classifyFinanceTransactions(300);
+            classifiedUpdated += batch.updated;
+            if (batch.updated === 0) break;
+          }
+        })();
+        const [ , subUpdated] = await Promise.all([
+          classifyPromise,
+          subUpdates.length > 0
+            ? bulkPatchFinanceTransactions(subUpdates)
+            : Promise.resolve(0),
+        ]);
+        const total = classifiedUpdated + subUpdated;
+        if (total > 0) {
           await refresh();
+          const parts: string[] = [];
+          if (classifiedUpdated > 0) {
+            parts.push(`AI categorized ${classifiedUpdated}`);
+          }
+          if (subUpdated > 0) {
+            parts.push(`marked ${subUpdated} subscription(s)`);
+          }
           setNotification({
-            message: `Applied rules to ${updated} transaction(s)`,
+            message: parts.join('; '),
             severity: 'info',
           });
         }
@@ -117,7 +142,7 @@ const FinancePage: React.FC = () => {
         // Allow a retry on next visit if the API is still rolling out.
         backfillDone.current = false;
         setNotification({
-          message: err instanceof Error ? err.message : 'Rule backfill failed',
+          message: err instanceof Error ? err.message : 'AI classify backfill failed',
           severity: 'error',
         });
       }
@@ -135,14 +160,14 @@ const FinancePage: React.FC = () => {
       if (session) {
         const txns = await refresh();
         if (!cancelled && txns) {
-          await runRuleBackfill(txns);
+          await runAiBackfill(txns);
         }
       }
     })();
     return () => {
       cancelled = true;
     };
-  }, [refresh, runRuleBackfill]);
+  }, [refresh, runAiBackfill]);
 
   const unlock = async () => {
     const session = await tryPasskeyAdminLogin({ interactive: true });
@@ -150,7 +175,7 @@ const FinancePage: React.FC = () => {
     if (session) {
       window.dispatchEvent(new Event('zhongli-admin-session'));
       const txns = await refresh();
-      if (txns) await runRuleBackfill(txns);
+      if (txns) await runAiBackfill(txns);
     }
   };
 
@@ -190,7 +215,7 @@ const FinancePage: React.FC = () => {
       const txns = await refresh();
       if (txns) {
         backfillDone.current = false;
-        await runRuleBackfill(txns);
+        await runAiBackfill(txns);
       }
     } catch (err) {
       setNotification({
@@ -283,7 +308,7 @@ const FinancePage: React.FC = () => {
     const months = Array.from(
       new Set(overview?.category_by_month.map((r) => r.month) ?? []),
     ).sort();
-    const categories = FINANCE_CATEGORIES;
+    const categories = FINANCE_SPEND_CATEGORIES;
     return {
       backgroundColor: 'transparent',
       textStyle: { color: chartText },

@@ -205,3 +205,17 @@ export async function bulkPatchFinanceTransactions(
   const body = await parseJson<{ updated: number }>(response);
   return body.updated;
 }
+
+/** Workers AI backfill: classify Other → known categories (never overwrites non-Other). */
+export async function classifyFinanceTransactions(limit = 300): Promise<{
+  updated: number;
+  scanned: number;
+  model: string;
+}> {
+  const response = await fetch(`${API_BASE}/finance/transactions/classify`, {
+    method: 'POST',
+    headers: requireAuthHeaders(),
+    body: JSON.stringify({ limit }),
+  });
+  return parseJson<{ updated: number; scanned: number; model: string }>(response);
+}
