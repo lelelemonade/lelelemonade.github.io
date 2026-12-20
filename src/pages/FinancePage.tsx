@@ -485,12 +485,18 @@ const FinancePage: React.FC = () => {
               Subscriptions
             </Typography>
             {subscriptions.length > 0 ? (
-              <Stack direction="row" flexWrap="wrap" gap={1} sx={{ minWidth: 0 }}>
+              <Stack
+                direction="row"
+                flexWrap="wrap"
+                useFlexGap
+                gap={1}
+                sx={{ width: '100%', minWidth: 0 }}
+              >
                 {subscriptions.map((sub) => (
                   <motion.div
                     key={sub.group_key || sub.payee}
                     {...pressScale}
-                    style={{ maxWidth: '100%', minWidth: 0 }}
+                    style={{ flexShrink: 0, maxWidth: '100%', minWidth: 0 }}
                   >
                     <Chip
                       clickable
@@ -498,7 +504,7 @@ const FinancePage: React.FC = () => {
                       label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
                       variant="outlined"
                       sx={{
-                        maxWidth: '100%',
+                        maxWidth: { xs: '100%', sm: 260 },
                         height: 'auto',
                         '& .MuiChip-label': {
                           display: 'block',
