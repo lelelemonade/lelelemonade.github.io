@@ -19,6 +19,8 @@ export interface Word {
   fixed?: boolean;
   created_at: number;
   updated_at: number;
+  /** Present on list results when search matched an alternate form, not the lemma. */
+  matched_form?: WordForm;
 }
 
 export interface LinkMetadata {

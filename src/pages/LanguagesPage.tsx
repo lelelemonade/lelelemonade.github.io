@@ -583,6 +583,18 @@ const LanguagesPage: React.FC = () => {
                   >
                     {word.lemma}
                   </Typography>
+                  {word.matched_form ? (
+                    <Typography
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ mt: 0.15, lineHeight: 1.35 }}
+                      noWrap
+                    >
+                      {word.matched_form.label
+                        ? `${word.matched_form.surface} · ${word.matched_form.label}`
+                        : word.matched_form.surface}
+                    </Typography>
+                  ) : null}
                   <Typography variant="body2" color="text.secondary" noWrap>
                     {word.explanations_zh.join(' · ') || word.pos}
                   </Typography>
