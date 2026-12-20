@@ -12,6 +12,11 @@ interface SpeakButtonProps {
   size?: 'small' | 'medium';
   /** Extra aria label context, e.g. "definition" */
   label?: string;
+  /**
+   * Optional async resolver run before TTS (e.g. fix missing DE gender).
+   * Return value replaces `text` when non-empty.
+   */
+  resolveText?: () => Promise<string>;
   sx?: React.ComponentProps<typeof IconButton>['sx'];
 }
 
@@ -21,6 +26,7 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
   language,
   size = 'small',
   label = 'Speak',
+  resolveText,
   sx,
 }) => {
   const prefersReducedMotion = useReducedMotion();
@@ -36,7 +42,21 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
     const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
     if (now - lastSpeakAtRef.current < 400) return;
     lastSpeakAtRef.current = now;
-    void speakLemma(trimmed, language).catch((err: unknown) => {
+
+    const run = async () => {
+      let toSpeak = trimmed;
+      if (resolveText) {
+        try {
+          const resolved = (await resolveText()).replace(/\//g, '').trim();
+          if (resolved) toSpeak = resolved;
+        } catch {
+          /* keep fallback text */
+        }
+      }
+      await speakLemma(toSpeak, language);
+    };
+
+    void run().catch((err: unknown) => {
       showSpeechFailure(err instanceof Error ? err.message : String(err));
     });
   };
