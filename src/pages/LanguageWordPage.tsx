@@ -308,6 +308,20 @@ const LanguageWordPage: React.FC = () => {
             >
               {word.lemma}
             </Typography>
+            {(word.forms?.length ?? 0) > 0 ? (
+              <Stack spacing={0.35} sx={{ mt: 0.85 }}>
+                {word.forms!.slice(0, 6).map((form) => (
+                  <Typography
+                    key={form.id}
+                    variant="body2"
+                    color="text.secondary"
+                    sx={{ lineHeight: 1.4, letterSpacing: 0 }}
+                  >
+                    {form.label ? `${form.surface} · ${form.label}` : form.surface}
+                  </Typography>
+                ))}
+              </Stack>
+            ) : null}
             <Stack direction="row" spacing={0.75} sx={{ mt: 1, flexWrap: 'wrap' }}>
               <Chip size="small" label={word.language.toUpperCase()} />
               <Chip size="small" label={word.pos} variant="outlined" />
