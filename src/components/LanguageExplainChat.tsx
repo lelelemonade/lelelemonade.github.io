@@ -289,9 +289,15 @@ const LanguageExplainChat: React.FC = () => {
         ref={listRef}
         sx={{
           maxHeight: { xs: 360, sm: 420 },
+          overflowX: 'hidden',
           overflowY: 'auto',
           mb: 1.5,
           pr: 0.5,
+          minWidth: 0,
+          width: '100%',
+          // Mobile: pan vertically only — never invite sideways swipe for content.
+          touchAction: 'pan-y',
+          WebkitOverflowScrolling: 'touch',
         }}
       >
         {turns.length === 0 ? (
@@ -300,17 +306,23 @@ const LanguageExplainChat: React.FC = () => {
           </Typography>
         ) : null}
 
-        <Stack spacing={2}>
+        <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
           {turns.map((turn) => (
             <Box
               key={turn.id}
               component={motion.div}
               layout={!prefersReducedMotion}
               transition={appleSpring.default}
+              sx={{ minWidth: 0, width: '100%' }}
             >
               <Typography
                 variant="subtitle2"
-                sx={{ letterSpacing: 0, mb: 0.75, color: 'text.primary' }}
+                sx={{
+                  letterSpacing: 0,
+                  mb: 0.75,
+                  color: 'text.primary',
+                  overflowWrap: 'anywhere',
+                }}
               >
                 {turn.query}
               </Typography>
@@ -329,10 +341,15 @@ const LanguageExplainChat: React.FC = () => {
               ) : null}
 
               {turn.result ? (
-                <Stack spacing={1.25}>
+                <Stack spacing={1.25} sx={{ minWidth: 0, width: '100%' }}>
                   <Typography
                     variant="body2"
-                    sx={{ color: 'text.secondary', lineHeight: 1.6, letterSpacing: 0 }}
+                    sx={{
+                      color: 'text.secondary',
+                      lineHeight: 1.6,
+                      letterSpacing: 0,
+                      overflowWrap: 'anywhere',
+                    }}
                   >
                     {turn.result.explanation_zh}
                   </Typography>
@@ -341,7 +358,7 @@ const LanguageExplainChat: React.FC = () => {
                     const alts = turn.result!.alternatives?.[lang] ?? [];
                     if (alts.length === 0) return null;
                     return (
-                      <Box key={lang}>
+                      <Box key={lang} sx={{ minWidth: 0, width: '100%' }}>
                         <Typography
                           variant="caption"
                           color="text.secondary"
@@ -349,13 +366,30 @@ const LanguageExplainChat: React.FC = () => {
                         >
                           {langLabel(lang)} alternatives
                         </Typography>
-                        <Stack direction="row" spacing={0.75} flexWrap="wrap" useFlexGap>
+                        <Stack
+                          direction="row"
+                          spacing={0.75}
+                          flexWrap="wrap"
+                          useFlexGap
+                          sx={{ minWidth: 0, width: '100%' }}
+                        >
                           {alts.map((a) => (
                             <Chip
                               key={`${lang}-${a.lemma}`}
                               size="small"
                               label={a.note_zh ? `${a.lemma} — ${a.note_zh}` : a.lemma}
                               variant="outlined"
+                              sx={{
+                                maxWidth: '100%',
+                                height: 'auto',
+                                '& .MuiChip-label': {
+                                  display: 'block',
+                                  whiteSpace: 'normal',
+                                  overflowWrap: 'anywhere',
+                                  py: 0.5,
+                                  lineHeight: 1.35,
+                                },
+                              }}
                             />
                           ))}
                         </Stack>
@@ -369,6 +403,8 @@ const LanguageExplainChat: React.FC = () => {
                         pt: 1,
                         borderTop: '1px solid',
                         borderColor: 'divider',
+                        minWidth: 0,
+                        width: '100%',
                       }}
                     >
                       <Stack
@@ -376,7 +412,9 @@ const LanguageExplainChat: React.FC = () => {
                         spacing={1}
                         alignItems="center"
                         justifyContent="space-between"
-                        sx={{ mb: 1 }}
+                        flexWrap="wrap"
+                        useFlexGap
+                        sx={{ mb: 1, minWidth: 0 }}
                       >
                         <Typography variant="subtitle2" sx={{ letterSpacing: 0 }}>
                           Proposed words
@@ -389,45 +427,81 @@ const LanguageExplainChat: React.FC = () => {
                           disabled={addingKey === turn.id}
                           onClick={() => void handleAdd(turn.id, turn.result!)}
                           transition={appleSpring.snappy}
+                          sx={{ flexShrink: 0 }}
                         >
                           {addingKey === turn.id ? 'Adding…' : 'Add words'}
                         </Button>
                       </Stack>
-                      <Stack spacing={0.75}>
+                      <Stack spacing={1} sx={{ minWidth: 0, width: '100%' }}>
                         {turn.result.proposals.map((p) => (
-                          <Stack
+                          <Box
                             key={`${p.language}-${p.lemma}-${p.pos}`}
-                            direction="row"
-                            spacing={1}
-                            alignItems="center"
-                            flexWrap="wrap"
-                            useFlexGap
+                            sx={{
+                              minWidth: 0,
+                              width: '100%',
+                              p: 1,
+                              borderRadius: 1.5,
+                              border: 1,
+                              borderColor: 'divider',
+                              bgcolor: 'action.hover',
+                            }}
                           >
-                            <Chip size="small" label={langLabel(p.language)} />
-                            <Chip size="small" label={p.pos} variant="outlined" />
-                            <Typography variant="body2" sx={{ letterSpacing: 0, fontWeight: 600 }}>
+                            <Stack
+                              direction="row"
+                              spacing={0.75}
+                              alignItems="center"
+                              flexWrap="wrap"
+                              useFlexGap
+                              sx={{ mb: 0.5, minWidth: 0 }}
+                            >
+                              <Chip size="small" label={langLabel(p.language)} />
+                              <Chip size="small" label={p.pos} variant="outlined" />
+                              {p.exists && p.existing_id ? (
+                                <Chip
+                                  size="small"
+                                  color="success"
+                                  component={RouterLink}
+                                  to={`/languages/${p.existing_id}`}
+                                  clickable
+                                  label="In vocab"
+                                  sx={{ ml: 'auto' }}
+                                />
+                              ) : p.exists ? (
+                                <Chip
+                                  size="small"
+                                  color="success"
+                                  label="In vocab"
+                                  sx={{ ml: 'auto' }}
+                                />
+                              ) : (
+                                <Chip
+                                  size="small"
+                                  label="Missing"
+                                  variant="outlined"
+                                  sx={{ ml: 'auto' }}
+                                />
+                              )}
+                            </Stack>
+                            <Typography
+                              variant="body2"
+                              sx={{
+                                letterSpacing: 0,
+                                fontWeight: 600,
+                                overflowWrap: 'anywhere',
+                              }}
+                            >
                               {p.lemma}
                             </Typography>
                             {p.explanations_zh?.length ? (
-                              <Typography variant="body2" color="text.secondary">
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ mt: 0.25, overflowWrap: 'anywhere', lineHeight: 1.45 }}
+                              >
                                 {p.explanations_zh.join(' / ')}
                               </Typography>
                             ) : null}
-                            {p.exists && p.existing_id ? (
-                              <Chip
-                                size="small"
-                                color="success"
-                                component={RouterLink}
-                                to={`/languages/${p.existing_id}`}
-                                clickable
-                                label="In vocab"
-                              />
-                            ) : p.exists ? (
-                              <Chip size="small" color="success" label="In vocab" />
-                            ) : (
-                              <Chip size="small" label="Missing" variant="outlined" />
-                            )}
-                          </Stack>
+                          </Box>
                         ))}
                       </Stack>
                     </Box>

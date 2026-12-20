@@ -395,6 +395,9 @@ const LanguagesPage: React.FC = () => {
           bgcolor: 'background.paper',
           border: 1,
           borderColor: 'divider',
+          minWidth: 0,
+          maxWidth: '100%',
+          overflowX: 'hidden',
         }}
       >
         {canWrite ? (
