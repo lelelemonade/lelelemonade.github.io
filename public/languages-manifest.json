@@ -2,7 +2,7 @@
   "name": "Languages",
   "short_name": "Languages",
   "description": "Personal language vocabulary learning",
-  "start_url": "/languages.html",
+  "start_url": "/languages.html#/languages",
   "scope": "/languages.html",
   "display": "standalone",
   "orientation": "any",

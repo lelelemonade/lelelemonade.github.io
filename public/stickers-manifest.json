@@ -2,7 +2,7 @@
   "name": "Stickers",
   "short_name": "Stickers",
   "description": "Personal stickers collection and management app",
-  "start_url": "/stickers.html",
+  "start_url": "/stickers.html#/stickers",
   "scope": "/stickers.html",
   "display": "standalone",
   "orientation": "any",
