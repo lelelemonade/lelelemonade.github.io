@@ -575,7 +575,7 @@ const LanguagesPage: React.FC = () => {
               }
               transition={
                 isHighlighted && !prefersReducedMotion
-                  ? { duration: 0.95, times: [0, 0.22, 0.55, 1], ease: 'easeInOut' }
+                  ? { duration: 0.7, times: [0, 0.22, 0.55, 1], ease: 'easeInOut' }
                   : { ...appleSpring.snappy, delay: Math.min(i * 0.02, 0.3) }
               }
               elevation={0}
@@ -586,6 +586,8 @@ const LanguagesPage: React.FC = () => {
                 overflow: 'hidden',
                 display: 'flex',
                 alignItems: 'stretch',
+                contentVisibility: 'auto',
+                containIntrinsicSize: '0 72px',
               }}
             >
               <CardActionArea

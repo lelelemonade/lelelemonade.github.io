@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Card, CardContent, CardMedia, Typography, Box, Chip } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CalendarToday as CalendarIcon } from '@mui/icons-material';
-import { appleSpring } from '../utils/motion';
+import { appleSpring, cssEase, motionDuration } from '../utils/motion';
 
 interface AnimatedCardProps {
   title: string;
@@ -58,9 +58,13 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
             alt={title}
             sx={{
               objectFit: 'cover',
-              transition: 'transform 0.4s cubic-bezier(0.25, 0.1, 0.25, 1)',
-              '&:hover': {
-                transform: 'scale(1.03)',
+              transition: prefersReducedMotion
+                ? 'none'
+                : `transform ${motionDuration.uiMs}ms ${cssEase.out}`,
+              '@media (hover: hover) and (pointer: fine)': {
+                '&:hover': {
+                  transform: prefersReducedMotion ? 'none' : 'scale(1.03)',
+                },
               },
             }}
           />

@@ -283,7 +283,7 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
                   transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
                   transition: prefersReducedMotion
                     ? 'none'
-                    : 'transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1)',
+                    : 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)',
                 }}
               >
                 <ExpandMoreIcon />
@@ -312,7 +312,9 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
                   <ExpandMoreIcon
                     sx={{
                       transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: prefersReducedMotion ? 'none' : 'transform 300ms ease',
+                      transition: prefersReducedMotion
+                        ? 'none'
+                        : 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)',
                     }}
                   />
                 }
@@ -323,7 +325,7 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
           </Box>
 
           {isSuite ? (
-            <Collapse in={expanded} timeout={prefersReducedMotion ? 0 : 320} unmountOnExit>
+            <Collapse in={expanded} timeout={prefersReducedMotion ? 0 : 220} unmountOnExit>
               <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
                 <Typography
                   variant="overline"

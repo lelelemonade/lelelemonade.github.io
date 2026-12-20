@@ -205,8 +205,8 @@ export function useTheme(): UseThemeReturn {
                   mode === 'dark'
                     ? '0 2px 16px rgba(0, 0, 0, 0.35)'
                     : '0 2px 16px rgba(0, 0, 0, 0.04)',
-                transition: 'transform 0.3s cubic-bezier(0.25, 0.1, 0.25, 1), box-shadow 0.3s cubic-bezier(0.25, 0.1, 0.25, 1)',
-                '@media (hover: hover)': {
+                transition: 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1), box-shadow 200ms ease',
+                '@media (hover: hover) and (pointer: fine)': {
                   '&:hover': {
                     boxShadow:
                       mode === 'dark'

@@ -13,7 +13,8 @@ import {
   IconButton,
 } from '@mui/material';
 import { CloudUpload, Close, Delete } from '@mui/icons-material';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { appleSpring, cssEase, motionDuration } from '../utils/motion';
 
 interface UploadDialogProps {
   open: boolean;
@@ -26,6 +27,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   const handleFileSelect = (event: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(event.target.files || []);
@@ -117,9 +119,13 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
             p: 4,
             textAlign: 'center',
             cursor: 'pointer',
-            transition: 'all 0.3s ease',
-            '&:hover': {
-              backgroundColor: 'action.hover',
+            transition: prefersReducedMotion
+              ? 'none'
+              : `background-color ${motionDuration.uiMs}ms ${cssEase.hover}, border-color ${motionDuration.uiMs}ms ${cssEase.hover}`,
+            '@media (hover: hover) and (pointer: fine)': {
+              '&:hover': {
+                backgroundColor: 'action.hover',
+              },
             },
           }}
           onClick={() => fileInputRef.current?.click()}
@@ -148,12 +154,13 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
           </Alert>
         )}
 
-        <AnimatePresence>
+        <AnimatePresence initial={false}>
           {selectedFiles.length > 0 && (
             <motion.div
-              initial={{ opacity: 0, height: 0 }}
-              animate={{ opacity: 1, height: 'auto' }}
-              exit={{ opacity: 0, height: 0 }}
+              initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
+              transition={prefersReducedMotion ? { duration: motionDuration.micro } : appleSpring.snappy}
             >
               <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>
                 Selected Files ({selectedFiles.length})

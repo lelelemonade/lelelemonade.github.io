@@ -19,10 +19,11 @@ import {
   CalendarToday as CalendarIcon,
   ArrowBack as ArrowBackIcon
 } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { getBlogPosts, Post } from '../utils/markdownLoader';
 import { scrollWindowTo } from '../utils/scroll';
+import { appleSpring, cssEase, fadeOnly, motionDuration } from '../utils/motion';
 import avatarImage from '../assets/images/me.jpg';
 
 interface BlogPostWithTags extends Post {
@@ -39,6 +40,7 @@ const BlogPostPage: React.FC = () => {
   const [loading, setLoading] = useState<boolean>(true);
   const [relatedPosts, setRelatedPosts] = useState<BlogPostWithTags[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const prefersReducedMotion = useReducedMotion();
 
   useLayoutEffect(() => {
     scrollWindowTo(0);
@@ -107,9 +109,9 @@ const BlogPostPage: React.FC = () => {
   return (
     <Container maxWidth="lg">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        {...(prefersReducedMotion
+          ? fadeOnly()
+          : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: appleSpring.default })}
       >
         <Breadcrumbs 
           separator={<NavigateNextIcon fontSize="small" />} 
@@ -189,10 +191,14 @@ const BlogPostPage: React.FC = () => {
                       height: '100%', 
                       textDecoration: 'none', 
                       color: 'text.primary',
-                      transition: 'transform 0.3s ease',
-                      '&:hover': {
-                        transform: 'translateY(-5px)'
-                      }
+                      transition: prefersReducedMotion
+                        ? 'none'
+                        : `transform ${motionDuration.uiMs}ms ${cssEase.out}`,
+                      '@media (hover: hover) and (pointer: fine)': {
+                        '&:hover': {
+                          transform: prefersReducedMotion ? 'none' : 'translateY(-3px)',
+                        },
+                      },
                     }}
                   >
                     <CardContent>

@@ -1,7 +1,8 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Box, IconButton, Tooltip } from '@mui/material';
 import { VolumeUp as VolumeUpIcon } from '@mui/icons-material';
-import { motion, AnimatePresence } from 'framer-motion';
+import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { appleSpring, motionDuration } from '../utils/motion';
 
 interface AudioPlayerProps {
   audioFile: string;
@@ -13,6 +14,7 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioFile, tooltipText }) => 
   const [audioContext, setAudioContext] = useState<AudioContext | null>(null);
   const [analyser, setAnalyser] = useState<AnalyserNode | null>(null);
   const [animationFrameId, setAnimationFrameId] = useState<number | null>(null);
+  const prefersReducedMotion = useReducedMotion();
   
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -141,8 +143,16 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioFile, tooltipText }) => 
           }}
         >
           <motion.div
-            animate={isPlaying ? { scale: [1, 1.2, 1] } : { scale: 1 }}
-            transition={{ repeat: isPlaying ? Infinity : 0, duration: 1.5 }}
+            animate={
+              prefersReducedMotion || !isPlaying
+                ? { scale: 1 }
+                : { scale: [1, 1.12, 1] }
+            }
+            transition={
+              prefersReducedMotion
+                ? { duration: 0 }
+                : { repeat: isPlaying ? Infinity : 0, duration: 1.5 }
+            }
           >
             <VolumeUpIcon />
           </motion.div>
@@ -152,17 +162,19 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioFile, tooltipText }) => 
       <AnimatePresence>
         {isPlaying && (
           <motion.div
-            initial={{ opacity: 0, width: 0 }}
-            animate={{ opacity: 1, width: 120 }}
-            exit={{ opacity: 0, width: 0 }}
-            transition={{ duration: 0.3 }}
+            initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scaleX: 0.85 }}
+            animate={{ opacity: 1, scaleX: 1 }}
+            exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, scaleX: 0.9 }}
+            transition={prefersReducedMotion ? { duration: motionDuration.micro } : appleSpring.snappy}
             style={{ 
               position: 'absolute',
               left: '100%',
+              width: 120,
               height: '40px',
               overflow: 'hidden',
               marginLeft: '8px',
-              borderRadius: '20px'
+              borderRadius: '20px',
+              transformOrigin: 'left center',
             }}
           >
             <canvas 

@@ -16,10 +16,11 @@ import {
   ArrowBack as ArrowBackIcon,
   CalendarToday as CalendarIcon
 } from '@mui/icons-material';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import MarkdownRenderer from '../components/MarkdownRenderer';
 import { getNewsPosts, Post } from '../utils/markdownLoader';
 import { scrollWindowTo } from '../utils/scroll';
+import { appleSpring, fadeOnly } from '../utils/motion';
 
 interface RouteParams {
   id: string;
@@ -28,6 +29,7 @@ interface RouteParams {
 const NewsPostPage: React.FC = () => {
   const { id } = useParams<RouteParams>();
   const navigate = useNavigate();
+  const prefersReducedMotion = useReducedMotion();
   const [post, setPost] = useState<Post | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -93,9 +95,9 @@ const NewsPostPage: React.FC = () => {
   return (
     <Container maxWidth="md">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.5 }}
+        {...(prefersReducedMotion
+          ? fadeOnly()
+          : { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: appleSpring.default })}
       >
         <Box sx={{ mb: 4 }}>
           <Breadcrumbs 
