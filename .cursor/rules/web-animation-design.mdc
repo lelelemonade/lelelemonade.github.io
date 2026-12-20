@@ -1,0 +1,26 @@
+---
+description: Always apply Web Animation Design skill constraints for UI and interaction motion on this site.
+alwaysApply: true
+---
+
+# Web Animation Design (project constraint)
+
+All agents working in this repository must follow `.agents/skills/web-animation-design/SKILL.md`
+(also mirrored under `.claude/skills/web-animation-design/` and `.cursor/skills/web-animation-design/`).
+
+Source: `vercel-labs/open-agents` via `npx skills` (see `skills-lock.json`);
+also https://github.com/vercel-labs/open-agents/blob/main/.agents/skills/web-animation-design/SKILL.md
+
+When this skill loads as a project constraint (not as an explicit “invoke web-animation-design” chat):
+
+- Skip the skill’s empty “Initial Response” greeting.
+- Apply its principles immediately to any UI, motion, gallery, layout, or interaction change.
+
+Hard requirements for this codebase (alongside Apple Design):
+
+- Prefer springs (`src/utils/motion.ts` → `appleSpring`) for interactive / interruptible motion.
+- Use ease-out for enter/exit, ease-in-out for on-screen moves, `ease` for hover/color; avoid ease-in for UI.
+- Keep fixed-duration UI under ~300ms; micro-interactions ~100–150ms; respond on pointer-down.
+- Only animate `transform` / `opacity` when practical (no width/height/padding thrashing).
+- Honor `prefers-reduced-motion`; gate hover motion with `@media (hover: hover) and (pointer: fine)` where CSS-driven.
+- Restraint: every animation must earn its place; high-frequency actions stay un-animated or minimal.

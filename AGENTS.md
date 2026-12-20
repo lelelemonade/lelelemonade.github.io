@@ -92,6 +92,7 @@ Managed by [`npx skills`](https://skills.sh) — see `skills-lock.json`. Canonic
 | Skill | Source | When |
 |-------|--------|------|
 | **Apple Design** | `emilkowalski/skills` → [`.agents/skills/apple-design/SKILL.md`](./.agents/skills/apple-design/SKILL.md) | **Always** for UI, motion, layout, gallery, and interaction work. Cursor rule [`.cursor/rules/apple-design.mdc`](./.cursor/rules/apple-design.mdc) sets `alwaysApply: true`. This install carries a small **project-constraint overlay** (skip the empty greeting when loaded as an always-on rule); re-apply that section after `npx skills update apple-design`. |
+| **Web Animation Design** | `vercel-labs/open-agents` → [`.agents/skills/web-animation-design/SKILL.md`](./.agents/skills/web-animation-design/SKILL.md) | **Always** for easing, timing, CSS transitions, and animation performance. Cursor rule [`.cursor/rules/web-animation-design.mdc`](./.cursor/rules/web-animation-design.mdc) sets `alwaysApply: true`. Use alongside Apple Design: springs for interactive motion, this skill’s easing/duration blueprint for fixed-timing CSS. Re-apply the project-constraint overlay after `npx skills update web-animation-design`. |
 | Frontend design | `anthropics/skills` → [`.agents/skills/frontend-design/SKILL.md`](./.agents/skills/frontend-design/SKILL.md) | Distinctive visual design for new or reshaped UI (typography, palette, anti-template direction). |
 | Apple Web App | `joe-bell/skills` → [`.agents/skills/apple-web-app/SKILL.md`](./.agents/skills/apple-web-app/SKILL.md) | iPhone/iPad Home Screen + Safari (and Mac Dock) web-app UX: safe areas, theme color, icons/splash, scroll roots, installed navigation. |
 | Gallery add | local `./skills/gallery-add` → [`.agents/skills/gallery-add/SKILL.md`](./.agents/skills/gallery-add/SKILL.md) | Adding or refreshing recommended software. Edit the source under `skills/gallery-add/`, then `npx skills add ./skills --skill gallery-add -a '*' -y --no-gitignore`. |
@@ -117,7 +118,7 @@ For features/fixes that change the repo, follow the gated flow in [`.cursor/rule
 ## Conventions for changes
 
 - Match existing **MUI + Framer** patterns and component structure in nearby files.
-- Follow the **Apple Design** skill: springs over fixed-duration transitions for interactive motion, pointer-down feedback, reduced-motion, typography tracking by size, restraint.
+- Follow the **Apple Design** + **Web Animation Design** skills: springs for interactive motion, ease-out/ease for fixed CSS timing, pointer-down feedback, reduced-motion, transform/opacity-only when practical, typography tracking by size, restraint.
 - Gallery suites nest sub-apps under `apps` in `src/content/gallery/index.ts` — prefer that over flattening sibling cards for a product family.
 - Prefer **focused diffs**; avoid unrelated refactors or new docs unless requested.
 - After substantive UI or route changes, run **`pnpm build`** locally to catch TypeScript/Vite errors.
