@@ -34,8 +34,14 @@ import { motion, useReducedMotion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
 import { tryPasskeyAdminLogin } from '../utils/authService';
 import {
+  displayLemmaForWord,
+  ensureGermanNounGrammar,
   fetchLanguageStats,
   fetchWords,
+  formatGermanPluralSurface,
+  germanDefiniteArticle,
+  isGermanNoun,
+  isGermanPluralFormLabel,
   LanguageStats,
   Word,
   WordsSort,
@@ -581,7 +587,7 @@ const LanguagesPage: React.FC = () => {
                     variant="subtitle1"
                     sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}
                   >
-                    {word.lemma}
+                    {displayLemmaForWord(word)}
                   </Typography>
                   {word.matched_form ? (
                     <Typography
@@ -590,9 +596,16 @@ const LanguagesPage: React.FC = () => {
                       sx={{ mt: 0.15, lineHeight: 1.35 }}
                       noWrap
                     >
-                      {word.matched_form.label
-                        ? `${word.matched_form.surface} · ${word.matched_form.label}`
-                        : word.matched_form.surface}
+                      {(() => {
+                        const surface =
+                          isGermanNoun(word) &&
+                          isGermanPluralFormLabel(word.matched_form.label)
+                            ? formatGermanPluralSurface(word.matched_form.surface)
+                            : word.matched_form.surface;
+                        return word.matched_form.label
+                          ? `${surface} · ${word.matched_form.label}`
+                          : surface;
+                      })()}
                     </Typography>
                   ) : null}
                   <Typography variant="body2" color="text.secondary" noWrap>
@@ -607,9 +620,35 @@ const LanguagesPage: React.FC = () => {
                 sx={{ pr: 1.25, pl: 0.25, flexShrink: 0 }}
               >
                 <SpeakButton
-                  text={word.lemma}
+                  text={displayLemmaForWord(word)}
                   language={word.language}
-                  label={`Speak ${word.lemma}`}
+                  label={`Speak ${displayLemmaForWord(word)}`}
+                  resolveText={
+                    canWrite &&
+                    isGermanNoun(word) &&
+                    !germanDefiniteArticle(word.metadata?.gender)
+                      ? async () => {
+                          const fixed = await ensureGermanNounGrammar(word);
+                          if (!fixed) return displayLemmaForWord(word);
+                          setWords((prev) =>
+                            prev.map((w) =>
+                              w.id === word.id || w.id === fixed.id
+                                ? {
+                                    ...w,
+                                    id: fixed.id,
+                                    lemma: fixed.lemma,
+                                    pos: fixed.pos,
+                                    metadata: fixed.metadata,
+                                    explanations_zh: fixed.explanations_zh,
+                                    fixed: fixed.fixed,
+                                  }
+                                : w,
+                            ),
+                          );
+                          return displayLemmaForWord(fixed);
+                        }
+                      : undefined
+                  }
                 />
                 {canWrite ? (
                   <IconButton

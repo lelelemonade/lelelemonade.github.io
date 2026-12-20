@@ -13,6 +13,9 @@ import AddIcon from '@mui/icons-material/Add';
 import DeleteIcon from '@mui/icons-material/Delete';
 import { motion, useReducedMotion } from 'framer-motion';
 import {
+  formatGermanPluralSurface,
+  isGermanNoun,
+  isGermanPluralFormLabel,
   putWordForms,
   putWordSenses,
   WordDetail,
@@ -20,6 +23,7 @@ import {
   WordSense,
 } from '../utils/languagesApi';
 import { appleSpring, pressScale } from '../utils/motion';
+import SpeakButton from './SpeakButton';
 
 interface SenseDraft {
   glosses: string;
@@ -323,23 +327,37 @@ const WordLexiconPanel: React.FC<WordLexiconPanelProps> = ({
                   Forms
                 </Typography>
                 <Stack spacing={0.75} sx={{ mt: 0.75 }}>
-                  {forms.map((f) => (
-                    <Stack
-                      key={f.id}
-                      direction="row"
-                      spacing={1}
-                      sx={{ alignItems: 'baseline' }}
-                    >
-                      <Typography variant="body1" sx={{ fontWeight: 600 }}>
-                        {f.surface}
-                      </Typography>
-                      {f.label ? (
-                        <Typography variant="body2" color="text.secondary">
-                          {f.label}
+                  {forms.map((f) => {
+                    const pluralDe =
+                      isGermanNoun(word) && isGermanPluralFormLabel(f.label);
+                    const surface = pluralDe
+                      ? formatGermanPluralSurface(f.surface)
+                      : f.surface;
+                    return (
+                      <Stack
+                        key={f.id}
+                        direction="row"
+                        spacing={1}
+                        sx={{ alignItems: 'center' }}
+                      >
+                        <Typography variant="body1" sx={{ fontWeight: 600 }}>
+                          {surface}
                         </Typography>
-                      ) : null}
-                    </Stack>
-                  ))}
+                        {f.label ? (
+                          <Typography variant="body2" color="text.secondary">
+                            {f.label}
+                          </Typography>
+                        ) : null}
+                        {pluralDe ? (
+                          <SpeakButton
+                            text={surface}
+                            language={word.language}
+                            label={`Speak ${surface}`}
+                          />
+                        ) : null}
+                      </Stack>
+                    );
+                  })}
                 </Stack>
               </Box>
             ) : null}

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link as RouterLink, useNavigate, useParams } from 'react-router-dom';
 import {
   Box,
@@ -29,8 +29,14 @@ import {
   createLink,
   createWord,
   deleteLink,
+  displayLemmaForWord,
+  ensureGermanNounGrammar,
   fetchWiktionary,
   fetchWord,
+  formatGermanPluralSurface,
+  germanDefiniteArticle,
+  isGermanNoun,
+  isGermanPluralFormLabel,
   patchWord,
   translateTexts,
   WordDetail,
@@ -108,6 +114,28 @@ const LanguageWordPage: React.FC = () => {
   useEffect(() => {
     void load();
   }, [load]);
+
+  const grammarFixAttempted = useRef<string | null>(null);
+
+  // Admin: fill missing DE noun gender via the same path as the word-fix cron.
+  useEffect(() => {
+    if (!word || !canWrite || !authReady) return;
+    if (!isGermanNoun(word) || germanDefiniteArticle(word.metadata?.gender)) return;
+    if (grammarFixAttempted.current === word.id) return;
+    grammarFixAttempted.current = word.id;
+    let cancelled = false;
+    (async () => {
+      try {
+        const fixed = await ensureGermanNounGrammar(word);
+        if (!cancelled && fixed) setWord(fixed);
+      } catch {
+        /* leave bare lemma until cron / manual audit */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [word, canWrite, authReady]);
 
   useEffect(() => {
     if (!word || !authReady) return;
@@ -306,20 +334,26 @@ const LanguageWordPage: React.FC = () => {
               component="h1"
               sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}
             >
-              {word.lemma}
+              {displayLemmaForWord(word)}
             </Typography>
             {(word.forms?.length ?? 0) > 0 ? (
               <Stack spacing={0.35} sx={{ mt: 0.85 }}>
-                {word.forms!.slice(0, 6).map((form) => (
-                  <Typography
-                    key={form.id}
-                    variant="body2"
-                    color="text.secondary"
-                    sx={{ lineHeight: 1.4, letterSpacing: 0 }}
-                  >
-                    {form.label ? `${form.surface} · ${form.label}` : form.surface}
-                  </Typography>
-                ))}
+                {word.forms!.slice(0, 6).map((form) => {
+                  const surface =
+                    isGermanNoun(word) && isGermanPluralFormLabel(form.label)
+                      ? formatGermanPluralSurface(form.surface)
+                      : form.surface;
+                  return (
+                    <Typography
+                      key={form.id}
+                      variant="body2"
+                      color="text.secondary"
+                      sx={{ lineHeight: 1.4, letterSpacing: 0 }}
+                    >
+                      {form.label ? `${surface} · ${form.label}` : surface}
+                    </Typography>
+                  );
+                })}
               </Stack>
             ) : null}
             <Stack direction="row" spacing={0.75} sx={{ mt: 1, flexWrap: 'wrap' }}>
@@ -331,10 +365,22 @@ const LanguageWordPage: React.FC = () => {
             </Stack>
           </Box>
           <SpeakButton
-            text={word.lemma}
+            text={displayLemmaForWord(word)}
             language={word.language}
             size="medium"
-            label={`Speak ${word.lemma}`}
+            label={`Speak ${displayLemmaForWord(word)}`}
+            resolveText={
+              canWrite &&
+              isGermanNoun(word) &&
+              !germanDefiniteArticle(word.metadata?.gender)
+                ? async () => {
+                    const fixed = await ensureGermanNounGrammar(word);
+                    if (!fixed) return displayLemmaForWord(word);
+                    setWord(fixed);
+                    return displayLemmaForWord(fixed);
+                  }
+                : undefined
+            }
             sx={{ alignSelf: 'flex-start', mt: 0.5 }}
           />
         </Stack>
@@ -369,7 +415,10 @@ const LanguageWordPage: React.FC = () => {
 
         <Stack spacing={0.75} sx={{ mt: 2 }}>
           {typeof meta.gender === 'string' ? (
-            <MetaLine label="Gender" value={String(meta.gender)} />
+            <MetaLine
+              label="Gender"
+              value={germanDefiniteArticle(meta.gender) ?? String(meta.gender)}
+            />
           ) : null}
           {typeof meta.verb_type === 'string' ? (
             <MetaLine label="Verb type" value={String(meta.verb_type)} />

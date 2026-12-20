@@ -259,6 +259,90 @@ export async function fetchWordAudit(id: string): Promise<WordAuditResult> {
   return parseJson(response);
 }
 
+/** Run the same enrichment path as the word-fix cron for one word. */
+export async function fixWord(id: string): Promise<WordDetail> {
+  const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}/fix`, {
+    method: 'POST',
+    headers: requireAuthHeaders(),
+  });
+  return normalizeWordDetail(await parseJson(response));
+}
+
+/** Normalize DE gender tokens to `m` | `f` | `n`. */
+export function normalizeGermanGender(raw: unknown): 'm' | 'f' | 'n' | null {
+  if (typeof raw !== 'string') return null;
+  const token = raw.trim().toLowerCase();
+  if (token === 'm' || token === 'maskulin' || token === 'masculine' || token === 'der') {
+    return 'm';
+  }
+  if (token === 'f' || token === 'feminin' || token === 'feminine' || token === 'die') {
+    return 'f';
+  }
+  if (token === 'n' || token === 'neutrum' || token === 'neuter' || token === 'das') {
+    return 'n';
+  }
+  return null;
+}
+
+/** Nominative singular definite article for a German gender token. */
+export function germanDefiniteArticle(gender: unknown): 'der' | 'die' | 'das' | null {
+  const g = normalizeGermanGender(gender);
+  if (g === 'm') return 'der';
+  if (g === 'f') return 'die';
+  if (g === 'n') return 'das';
+  return null;
+}
+
+/** Display/speak string for a DE noun lemma with article when gender is known. */
+export function formatGermanNounLemma(lemma: string, gender: unknown): string {
+  const clean = lemma.replace(/\//g, '').trim();
+  if (!clean) return '';
+  const article = germanDefiniteArticle(gender);
+  return article ? `${article} ${clean}` : clean;
+}
+
+/** Nominative plural definite article + surface (always `die`). */
+export function formatGermanPluralSurface(surface: string): string {
+  const clean = surface.replace(/\//g, '').trim();
+  if (!clean) return '';
+  return `die ${clean}`;
+}
+
+export function isGermanNoun(word: { language: string; pos: string }): boolean {
+  return word.language === 'de' && word.pos === 'noun';
+}
+
+/** True when a Plural form label should get `die`. */
+export function isGermanPluralFormLabel(label: string | undefined | null): boolean {
+  if (!label) return false;
+  return label.trim().toLowerCase() === 'plural';
+}
+
+/**
+ * Display/speak text for a vocabulary lemma. DE nouns get der/die/das when gender is known.
+ */
+export function displayLemmaForWord(word: {
+  language: string;
+  pos: string;
+  lemma: string;
+  metadata?: Record<string, unknown>;
+}): string {
+  if (!isGermanNoun(word)) return word.lemma;
+  return formatGermanNounLemma(word.lemma, word.metadata?.gender);
+}
+
+/**
+ * If this is a DE noun missing gender, run cron-equivalent fix and return updated detail.
+ * Otherwise returns null (caller keeps current word).
+ */
+export async function ensureGermanNounGrammar(
+  word: { id: string; language: string; pos: string; metadata?: Record<string, unknown> },
+): Promise<WordDetail | null> {
+  if (!isGermanNoun(word)) return null;
+  if (germanDefiniteArticle(word.metadata?.gender)) return null;
+  return fixWord(word.id);
+}
+
 export async function createWord(body: {
   language: string;
   lemma: string;
