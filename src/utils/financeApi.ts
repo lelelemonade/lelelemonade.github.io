@@ -47,19 +47,28 @@ export interface FinanceTransaction {
   updated_at: number;
 }
 
+export interface FinanceSubscriptionMonth {
+  month: string;
+  spend_cents: number;
+}
+
+export interface FinanceSubscription {
+  payee: string;
+  group_key: string;
+  typical_amount_cents: number;
+  last_booking_date: string | null;
+  charge_count: number;
+  monthly: FinanceSubscriptionMonth[];
+}
+
 export interface FinanceOverview {
   statement_count: number;
   transaction_count: number;
-  monthly_spend: Array<{ month: string; spend_cents: number }>;
+  monthly_spend: Array<{ month: string; spend_cents: number; income_cents: number }>;
   category_totals: Array<{ category: string; spend_cents: number }>;
   category_by_month: Array<{ month: string; category: string; spend_cents: number }>;
   monthly_balances: Array<{ month: string; balance_cents: number }>;
-  subscriptions: Array<{
-    payee: string;
-    typical_amount_cents: number;
-    last_booking_date: string | null;
-    charge_count: number;
-  }>;
+  subscriptions: FinanceSubscription[];
 }
 
 function requireAuthHeaders(): HeadersInit {
@@ -182,4 +191,17 @@ export async function patchFinanceTransaction(
   });
   const body = await parseJson<{ transaction: FinanceTransaction }>(response);
   return body.transaction;
+}
+
+export async function bulkPatchFinanceTransactions(
+  updates: Array<{ id: string; category?: FinanceCategory | string; is_subscription?: boolean }>,
+): Promise<number> {
+  if (updates.length === 0) return 0;
+  const response = await fetch(`${API_BASE}/finance/transactions/bulk-patch`, {
+    method: 'POST',
+    headers: requireAuthHeaders(),
+    body: JSON.stringify({ updates }),
+  });
+  const body = await parseJson<{ updated: number }>(response);
+  return body.updated;
 }
