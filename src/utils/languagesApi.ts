@@ -603,6 +603,17 @@ export interface ExistingWordHit {
   pos: string;
 }
 
+/** Wiktionary-backed sense preview from `/languages/words/propose` (read-only). */
+export interface ProposalSenseExample {
+  sentence: string;
+  translation_zh?: string | null;
+}
+
+export interface ProposalSensePreview {
+  glosses_zh: string[];
+  examples: ProposalSenseExample[];
+}
+
 /** Draft for a word that is not saved until the owner approves it. */
 export interface WordProposal {
   language: WordLanguage | string;
@@ -613,6 +624,8 @@ export interface WordProposal {
   metadata: Record<string, unknown>;
   links: ProposedLink[];
   existing: ExistingWordHit[];
+  /** Optional Wiktionary senses + examples for the Add Word review step. */
+  senses_preview?: ProposalSensePreview[];
 }
 
 /** Fill in gloss, frequency, part of speech, and related lemmas. Does not write. */
