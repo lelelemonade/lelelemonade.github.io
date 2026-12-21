@@ -17,6 +17,7 @@ import {
   createWord,
   fetchWord,
   fetchWordAudit,
+  fixWord,
   patchWord,
   WordDetail,
 } from '../utils/languagesApi';
@@ -200,15 +201,15 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
 
   const remaining = useMemo(() => proposals.length, [proposals.length]);
 
-  const markFixed = async () => {
-    setBusyId('mark');
+  const runFix = async () => {
+    setBusyId('fix');
     setError(null);
     try {
-      const updated = await patchWord(word.id, { fixed: true });
+      const updated = await fixWord(word.id);
       onWordUpdated(updated);
       setProposals([]);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Failed to mark fixed');
+      setError(e instanceof Error ? e.message : 'Failed to run fix');
     } finally {
       setBusyId(null);
     }
@@ -264,7 +265,8 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
             Proposed fixes
           </Typography>
           <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
-            Dictionary + Azure checks. Edit any values you disagree with, then approve all.
+            Dictionary + Azure checks. Edit values, approve patches, or run the shared enrichment
+            fix (same path as cron / add word).
           </Typography>
         </Box>
         <Stack direction="row" spacing={1} flexShrink={0}>
@@ -287,10 +289,10 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
             variant="outlined"
             size="small"
             disabled={busyId !== null || loading}
-            onClick={() => void markFixed()}
+            onClick={() => void runFix()}
             transition={appleSpring.snappy}
           >
-            {busyId === 'mark' ? 'Saving…' : 'Mark as fixed'}
+            {busyId === 'fix' ? 'Enriching…' : 'Run fix'}
           </Button>
         </Stack>
       </Stack>
@@ -312,7 +314,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
 
       {!loading && loaded && remaining === 0 ? (
         <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
-          No issues found. Mark as fixed when you are done reviewing.
+          No audit diffs. Run fix to enrich senses/examples and mark the word fixed.
         </Typography>
       ) : null}
 

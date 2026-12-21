@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
+  Box,
   Button,
   Dialog,
   DialogActions,
@@ -17,6 +18,7 @@ import {
 import { motion, useReducedMotion } from 'framer-motion';
 import {
   createWord,
+  ProposalSensePreview,
   proposeWord,
   WordLanguage,
   WordProposal,
@@ -69,6 +71,7 @@ interface ReviewDraft {
   plural: string;
   links: Record<WordLanguage, string>;
   existing: WordProposal['existing'];
+  sensesPreview: ProposalSensePreview[];
 }
 
 function reviewFromProposal(proposal: WordProposal): ReviewDraft {
@@ -94,6 +97,7 @@ function reviewFromProposal(proposal: WordProposal): ReviewDraft {
     plural: metaString(proposal.metadata ?? {}, 'plural'),
     links,
     existing: proposal.existing ?? [],
+    sensesPreview: proposal.senses_preview ?? [],
   };
 }
 
@@ -362,6 +366,59 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
                 }
               />
             ))}
+            {draft.sensesPreview.length > 0 ? (
+              <Box>
+                <Typography variant="subtitle2" sx={{ letterSpacing: '-0.01em', mb: 1 }}>
+                  Wiktionary preview
+                </Typography>
+                <Typography
+                  variant="body2"
+                  color="text.secondary"
+                  sx={{ letterSpacing: 0, mb: 1.5 }}
+                >
+                  Saved on approve via the same enrichment as the word-fix cron.
+                </Typography>
+                <Stack spacing={1.5}>
+                  {draft.sensesPreview.map((sense, senseIndex) => {
+                    const gloss = sense.glosses_zh.filter(Boolean).join(' / ');
+                    const examples = sense.examples ?? [];
+                    if (!gloss && examples.length === 0) return null;
+                    return (
+                      <Box
+                        key={`sense-${senseIndex}`}
+                        sx={{
+                          py: 1,
+                          borderTop: senseIndex === 0 ? 0 : '1px solid',
+                          borderColor: 'divider',
+                        }}
+                      >
+                        {gloss ? (
+                          <Typography variant="body2" sx={{ letterSpacing: 0, mb: 0.5 }}>
+                            {gloss}
+                          </Typography>
+                        ) : null}
+                        {examples.map((example, exampleIndex) => (
+                          <Box key={`ex-${senseIndex}-${exampleIndex}`} sx={{ mt: 0.75 }}>
+                            <Typography variant="body2" sx={{ letterSpacing: 0 }}>
+                              {example.sentence}
+                            </Typography>
+                            {example.translation_zh ? (
+                              <Typography
+                                variant="body2"
+                                color="text.secondary"
+                                sx={{ letterSpacing: 0 }}
+                              >
+                                {example.translation_zh}
+                              </Typography>
+                            ) : null}
+                          </Box>
+                        ))}
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </Box>
+            ) : null}
           </Stack>
         ) : null}
         {error ? (
@@ -412,7 +469,7 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
             disabled={busy || !draft?.lemma.trim() || !!existingHit}
             transition={appleSpring.snappy}
           >
-            {busy ? 'Saving…' : 'Approve'}
+            {busy ? 'Enriching…' : 'Approve'}
           </Button>
         )}
       </DialogActions>
