@@ -26,6 +26,7 @@ import {
   Tab,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
+import ClearIcon from '@mui/icons-material/Clear';
 import AddIcon from '@mui/icons-material/Add';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import CheckCircle from '@mui/icons-material/CheckCircle';
@@ -460,6 +461,21 @@ const LanguagesPage: React.FC = () => {
                 <SearchIcon fontSize="small" />
               </InputAdornment>
             ),
+            endAdornment: searchTerm ? (
+              <InputAdornment position="end">
+                <IconButton
+                  component={motion.button}
+                  {...(prefersReducedMotion ? {} : pressScale)}
+                  size="small"
+                  edge="end"
+                  aria-label="Clear search"
+                  onClick={() => setSearchTerm('')}
+                  transition={appleSpring.snappy}
+                >
+                  <ClearIcon fontSize="small" />
+                </IconButton>
+              </InputAdornment>
+            ) : null,
           }}
         />
         <Button
