@@ -200,7 +200,24 @@ export async function fetchWords(params: {
   if (params.cursor) search.set('cursor', params.cursor);
   if (params.limit) search.set('limit', String(params.limit));
   const response = await fetch(`${API_BASE}/languages/words?${search}`);
-  return parseJson(response);
+  const data = await parseJson<{
+    words: Word[];
+    next_cursor: string | null;
+    sort?: WordsSort;
+  }>(response);
+  return {
+    ...data,
+    words: (data.words ?? []).map(withLemmaCasing),
+  };
+}
+
+function withLemmaCasing<T extends { language: string; pos: string; lemma: string }>(
+  word: T,
+): T {
+  return {
+    ...word,
+    lemma: normalizeLemmaCasing(word.language, word.pos, word.lemma),
+  };
 }
 
 function normalizeWordDetail(
@@ -212,16 +229,18 @@ function normalizeWordDetail(
   },
 ): WordDetail {
   if (raw.word) {
+    const base = withLemmaCasing(raw.word);
     return {
-      ...raw.word,
-      links: raw.links ?? [],
+      ...base,
+      links: (raw.links ?? []).map(withLemmaCasing),
       senses: raw.senses ?? [],
       forms: raw.forms ?? [],
     };
   }
+  const base = withLemmaCasing(raw);
   return {
-    ...raw,
-    links: raw.links ?? [],
+    ...base,
+    links: (raw.links ?? []).map(withLemmaCasing),
     senses: raw.senses ?? [],
     forms: raw.forms ?? [],
   };
@@ -293,9 +312,37 @@ export function germanDefiniteArticle(gender: unknown): 'der' | 'die' | 'das' | 
   return null;
 }
 
+/** Only German nouns keep an initial capital; other lemmas are lowercased. */
+export function normalizeLemmaCasing(
+  language: string,
+  pos: string,
+  lemma: string,
+): string {
+  const trimmed = lemma.trim();
+  if (!trimmed) return '';
+  if (language === 'ja') return trimmed;
+  const locale = language === 'de' ? 'de' : 'en';
+  const lower = trimmed.toLocaleLowerCase(locale);
+  if (language === 'de' && pos === 'noun') {
+    return capitalizeFirstLetter(lower, locale);
+  }
+  return lower;
+}
+
+function capitalizeFirstLetter(value: string, locale: string): string {
+  const chars = Array.from(value);
+  for (let i = 0; i < chars.length; i += 1) {
+    if (/\p{L}/u.test(chars[i]!)) {
+      chars[i] = chars[i]!.toLocaleUpperCase(locale);
+      break;
+    }
+  }
+  return chars.join('');
+}
+
 /** Display/speak string for a DE noun lemma with article when gender is known. */
 export function formatGermanNounLemma(lemma: string, gender: unknown): string {
-  const clean = lemma.replace(/\//g, '').trim();
+  const clean = normalizeLemmaCasing('de', 'noun', lemma.replace(/\//g, ''));
   if (!clean) return '';
   const article = germanDefiniteArticle(gender);
   return article ? `${article} ${clean}` : clean;
@@ -303,7 +350,7 @@ export function formatGermanNounLemma(lemma: string, gender: unknown): string {
 
 /** Nominative plural definite article + surface (always `die`). */
 export function formatGermanPluralSurface(surface: string): string {
-  const clean = surface.replace(/\//g, '').trim();
+  const clean = normalizeLemmaCasing('de', 'noun', surface.replace(/\//g, ''));
   if (!clean) return '';
   return `die ${clean}`;
 }
@@ -320,6 +367,7 @@ export function isGermanPluralFormLabel(label: string | undefined | null): boole
 
 /**
  * Display/speak text for a vocabulary lemma. DE nouns get der/die/das when gender is known.
+ * Only German nouns are capitalized.
  */
 export function displayLemmaForWord(word: {
   language: string;
@@ -327,8 +375,9 @@ export function displayLemmaForWord(word: {
   lemma: string;
   metadata?: Record<string, unknown>;
 }): string {
-  if (!isGermanNoun(word)) return word.lemma;
-  return formatGermanNounLemma(word.lemma, word.metadata?.gender);
+  const lemma = normalizeLemmaCasing(word.language, word.pos, word.lemma);
+  if (!isGermanNoun(word)) return lemma;
+  return formatGermanNounLemma(lemma, word.metadata?.gender);
 }
 
 /**
@@ -353,10 +402,15 @@ export async function createWord(body: {
   frequency_rank?: number | null;
   link_to?: string[];
 }): Promise<WordDetail> {
+  const pos = body.pos ?? 'other';
   const response = await fetch(`${API_BASE}/languages/words`, {
     method: 'POST',
     headers: requireAuthHeaders(),
-    body: JSON.stringify(body),
+    body: JSON.stringify({
+      ...body,
+      pos,
+      lemma: normalizeLemmaCasing(body.language, pos, body.lemma),
+    }),
   });
   return normalizeWordDetail(await parseJson(response));
 }
