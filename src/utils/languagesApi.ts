@@ -950,6 +950,21 @@ function queueUtterance(text: string, language: string, generation: number): Pro
 }
 
 /**
+ * Normalize text before TTS.
+ * For Japanese, strips parenthetical word annotations / furigana such as
+ * `私(わたし)` or `会（あ）` so the engine does not pronounce readings twice.
+ */
+export function prepareSpeechText(text: string, language: string): string {
+  let out = text.replace(/\//g, '').trim();
+  if (!out) return '';
+  if (speechLanguageKey(language) === 'ja') {
+    out = out.replace(/[（(][^）)]*[）)]/g, '');
+    out = out.replace(/\s+/g, ' ').trim();
+  }
+  return out;
+}
+
+/**
  * Pronounce a lemma via the browser Web Speech API.
  * Hardened for iOS Safari: compact (not Siri) voices, retained utterance,
  * speak on click, skip cancel→speak, keep speak() in the user gesture.
@@ -969,7 +984,7 @@ export function speakLemma(lemma: string, language: string): Promise<void> {
       ),
     );
   }
-  const text = lemma.replace(/\//g, '').trim();
+  const text = prepareSpeechText(lemma, language);
   if (!text) return Promise.resolve();
 
   const generation = ++speakGeneration;

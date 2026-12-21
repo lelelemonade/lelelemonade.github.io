@@ -2,7 +2,7 @@ import React, { useRef } from 'react';
 import IconButton from '@mui/material/IconButton';
 import VolumeUpIcon from '@mui/icons-material/VolumeUp';
 import { motion, useReducedMotion } from 'framer-motion';
-import { shouldSpeakOnPointerDown, speakLemma } from '../utils/languagesApi';
+import { prepareSpeechText, shouldSpeakOnPointerDown, speakLemma } from '../utils/languagesApi';
 import { pressScale } from '../utils/motion';
 import { showSpeechFailure } from '../utils/speechFailure';
 
@@ -32,7 +32,7 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
   const prefersReducedMotion = useReducedMotion();
   const spokeFromPointerRef = useRef(false);
   const lastSpeakAtRef = useRef(0);
-  const trimmed = text.replace(/\//g, '').trim();
+  const trimmed = prepareSpeechText(text, language);
   if (!trimmed) return null;
 
   const triggerSpeak = (e: React.SyntheticEvent) => {
@@ -47,7 +47,7 @@ const SpeakButton: React.FC<SpeakButtonProps> = ({
       let toSpeak = trimmed;
       if (resolveText) {
         try {
-          const resolved = (await resolveText()).replace(/\//g, '').trim();
+          const resolved = prepareSpeechText(await resolveText(), language);
           if (resolved) toSpeak = resolved;
         } catch {
           /* keep fallback text */
