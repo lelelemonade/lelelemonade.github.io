@@ -66,6 +66,10 @@ type ListLang = 'de' | 'en' | 'ja';
 
 const LIST_STATE_KEY = 'languages_list_state_v1';
 const LIST_SCROLL_KEY = 'languages_list_scroll_v1';
+/** First paint / filter change page size (cheap D1 reads with list index). */
+const FIRST_PAGE_SIZE = 5;
+/** Subsequent infinite-scroll pages. */
+const SCROLL_PAGE_SIZE = 20;
 
 const SORT_OPTIONS: Array<{ value: WordsSort; label: string }> = [
   { value: 'frequency', label: 'Frequency' },
@@ -112,6 +116,7 @@ interface WordsSnapshot {
   key: string;
   words: Word[];
   stats: LanguageStats | null;
+  nextCursor: string | null;
 }
 
 /** In-memory list so ← Languages does not flash the page top / spinner. */
@@ -177,7 +182,9 @@ const LanguagesPage: React.FC = () => {
   const [skipEntrance] = useState(() => !!cached);
   const [stats, setStats] = useState<LanguageStats | null>(cached?.stats ?? null);
   const [words, setWords] = useState<Word[]>(cached?.words ?? []);
+  const [nextCursor, setNextCursor] = useState<string | null>(cached?.nextCursor ?? null);
   const [loading, setLoading] = useState(!cached);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [searchTerm, setSearchTerm] = useState(initial.searchTerm);
   const [lang, setLang] = useState<ListLang>(initial.lang);
   const [learnedFilter, setLearnedFilter] = useState<LearnedFilter>(initial.learnedFilter);
@@ -191,6 +198,8 @@ const LanguagesPage: React.FC = () => {
     message: string;
     severity: 'success' | 'error';
   } | null>(null);
+  const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
+  const loadingMoreRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -214,7 +223,24 @@ const LanguagesPage: React.FC = () => {
 
   const load = useCallback(async (opts?: { soft?: boolean }) => {
     const soft = opts?.soft === true;
-    if (!soft) setLoading(true);
+    const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
+    // Soft restore (← back): keep the in-memory scrolled list; only refresh stats.
+    if (soft && wordsSnapshot?.key === key && wordsSnapshot.words.length > 0) {
+      try {
+        const s = await fetchLanguageStats();
+        wordsSnapshot = { ...wordsSnapshot, stats: s };
+        setStats(s);
+        setWords(wordsSnapshot.words);
+        setNextCursor(wordsSnapshot.nextCursor);
+      } catch (e) {
+        setNotification({
+          message: e instanceof Error ? e.message : 'Failed to load languages',
+          severity: 'error',
+        });
+      }
+      return;
+    }
+    setLoading(true);
     try {
       const learned =
         learnedFilter === 'unlearned' ? false : learnedFilter === 'learned' ? true : undefined;
@@ -225,13 +251,18 @@ const LanguagesPage: React.FC = () => {
           q: searchTerm.trim() || undefined,
           learned,
           sort,
-          limit: 200,
+          limit: FIRST_PAGE_SIZE,
         }),
       ]);
-      const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
-      wordsSnapshot = { key, words: list.words, stats: s };
+      wordsSnapshot = {
+        key,
+        words: list.words,
+        stats: s,
+        nextCursor: list.next_cursor,
+      };
       setStats(s);
       setWords(list.words);
+      setNextCursor(list.next_cursor);
     } catch (e) {
       setNotification({
         message: e instanceof Error ? e.message : 'Failed to load languages',
@@ -242,6 +273,48 @@ const LanguagesPage: React.FC = () => {
     }
   }, [lang, searchTerm, learnedFilter, sort]);
 
+  const loadMore = useCallback(async () => {
+    if (!nextCursor || loadingMoreRef.current || loading) return;
+    loadingMoreRef.current = true;
+    setLoadingMore(true);
+    try {
+      const learned =
+        learnedFilter === 'unlearned' ? false : learnedFilter === 'learned' ? true : undefined;
+      const list = await fetchWords({
+        lang,
+        q: searchTerm.trim() || undefined,
+        learned,
+        sort,
+        cursor: nextCursor,
+        limit: SCROLL_PAGE_SIZE,
+      });
+      setWords((prev) => {
+        const seen = new Set(prev.map((w) => w.id));
+        const merged = [...prev];
+        for (const w of list.words) {
+          if (!seen.has(w.id)) merged.push(w);
+        }
+        const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
+        wordsSnapshot = {
+          key,
+          words: merged,
+          stats: wordsSnapshot?.key === key ? wordsSnapshot.stats : stats,
+          nextCursor: list.next_cursor,
+        };
+        return merged;
+      });
+      setNextCursor(list.next_cursor);
+    } catch (e) {
+      setNotification({
+        message: e instanceof Error ? e.message : 'Failed to load more words',
+        severity: 'error',
+      });
+    } finally {
+      loadingMoreRef.current = false;
+      setLoadingMore(false);
+    }
+  }, [nextCursor, loading, lang, searchTerm, learnedFilter, sort, stats]);
+
   useEffect(() => {
     const key = listQueryKey({ lang, searchTerm, learnedFilter, sort });
     const soft = wordsSnapshot?.key === key && wordsSnapshot.words.length > 0;
@@ -250,6 +323,21 @@ const LanguagesPage: React.FC = () => {
     }, soft ? 0 : 200);
     return () => window.clearTimeout(t);
   }, [load, lang, searchTerm, learnedFilter, sort]);
+
+  useEffect(() => {
+    const node = loadMoreSentinelRef.current;
+    if (!node || !nextCursor || loading) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          void loadMore();
+        }
+      },
+      { root: null, rootMargin: '240px 0px', threshold: 0 },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadMore, nextCursor, loading, words.length]);
 
   useLayoutEffect(() => {
     if (loading || restoredRef.current) return;
@@ -316,6 +404,7 @@ const LanguagesPage: React.FC = () => {
             key,
             words: next,
             stats: wordsSnapshot.stats,
+            nextCursor: wordsSnapshot.nextCursor,
           };
         }
         return next;
@@ -725,6 +814,20 @@ const LanguagesPage: React.FC = () => {
             </Card>
             );
           })}
+          {nextCursor ? (
+            <Box
+              ref={loadMoreSentinelRef}
+              sx={{
+                display: 'flex',
+                justifyContent: 'center',
+                py: 2,
+                minHeight: 48,
+              }}
+              aria-hidden={!loadingMore}
+            >
+              {loadingMore ? <CircularProgress size={22} /> : null}
+            </Box>
+          ) : null}
         </Stack>
       )}
 
