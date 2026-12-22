@@ -455,27 +455,29 @@ const LanguagesPage: React.FC = () => {
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
           sx={{ flex: 1, minWidth: 0 }}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <SearchIcon fontSize="small" />
-              </InputAdornment>
-            ),
-            endAdornment: searchTerm ? (
-              <InputAdornment position="end">
-                <IconButton
-                  component={motion.button}
-                  {...(prefersReducedMotion ? {} : pressScale)}
-                  size="small"
-                  edge="end"
-                  aria-label="Clear search"
-                  onClick={() => setSearchTerm('')}
-                  transition={appleSpring.snappy}
-                >
-                  <ClearIcon fontSize="small" />
-                </IconButton>
-              </InputAdornment>
-            ) : null,
+          slotProps={{
+            input: {
+              startAdornment: (
+                <InputAdornment position="start">
+                  <SearchIcon fontSize="small" />
+                </InputAdornment>
+              ),
+              endAdornment: searchTerm ? (
+                <InputAdornment position="end">
+                  <IconButton
+                    component={motion.button}
+                    {...(prefersReducedMotion ? {} : pressScale)}
+                    size="small"
+                    edge="end"
+                    aria-label="Clear search"
+                    onClick={() => setSearchTerm('')}
+                    transition={appleSpring.snappy}
+                  >
+                    <ClearIcon fontSize="small" />
+                  </IconButton>
+                </InputAdornment>
+              ) : null,
+            },
           }}
         />
         <Button
