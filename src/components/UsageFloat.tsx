@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   Box,
   CircularProgress,
@@ -12,10 +12,14 @@ import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import { motion, useReducedMotion } from 'framer-motion';
-import { appleSpring, cssEase, motionDuration, pressScale } from '../utils/motion';
+import { appleSpring, pressScale } from '../utils/motion';
 import { fetchUsageSnapshot, UsageMeter, UsageSnapshot } from '../utils/usageApi';
 
 const COLLAPSED_KEY = 'zhongli_usage_float_collapsed_v1';
+/** Full panel width — content always lays out at this size; shell clips via animated width. */
+const EXPANDED_WIDTH = 280;
+/** Compact chip width when collapsed (Usage label + toggle). */
+const COLLAPSED_WIDTH = 128;
 
 function ratio(meter: UsageMeter): number | null {
   if (meter.used == null || meter.limit <= 0) return null;
@@ -103,6 +107,8 @@ const UsageFloat: React.FC = () => {
       return true;
     }
   });
+  const bodyInnerRef = useRef<HTMLDivElement>(null);
+  const [bodyHeight, setBodyHeight] = useState(0);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -123,6 +129,17 @@ const UsageFloat: React.FC = () => {
     return () => window.clearInterval(id);
   }, [load]);
 
+  // Measure body at full width so height animates to real pixels (not 'auto' spring jank).
+  useLayoutEffect(() => {
+    const el = bodyInnerRef.current;
+    if (!el) return;
+    const measure = () => setBodyHeight(el.scrollHeight);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [data, error, loading]);
+
   const toggleCollapsed = () => {
     setCollapsed((prev) => {
       const next = !prev;
@@ -135,16 +152,7 @@ const UsageFloat: React.FC = () => {
     });
   };
 
-  const shellMotion = prefersReducedMotion
-    ? { duration: 0 }
-    : appleSpring.snappy;
-  const bodyMotion = prefersReducedMotion
-    ? { duration: 0 }
-    : {
-        height: appleSpring.snappy,
-        // Fade slightly after the clip starts so we never flash an empty white panel.
-        opacity: { duration: motionDuration.micro, ease: cssEase.out },
-      };
+  const shellMotion = prefersReducedMotion ? { duration: 0 } : appleSpring.snappy;
 
   return (
     <Box
@@ -153,26 +161,29 @@ const UsageFloat: React.FC = () => {
         left: 'calc(16px + var(--safe-area-inset-left))',
         bottom: 'calc(16px + var(--safe-area-inset-bottom))',
         zIndex: (t) => t.zIndex.fab - 1,
-        // Stable outer cap; animated maxWidth lives on the shell so width doesn't jump.
-        width: 'calc(100vw - 32px - var(--safe-area-inset-left) - var(--safe-area-inset-right))',
-        maxWidth: 280,
         pointerEvents: 'auto',
         touchAction: 'manipulation',
       }}
     >
+      {/*
+        Clip shell: animate explicit width. Inner content always lays out at EXPANDED_WIDTH
+        so meters never reflow while the shell shrinks (that fought height and looked broken).
+      */}
       <motion.div
         initial={false}
-        animate={{ maxWidth: collapsed ? 128 : 280 }}
+        animate={{ width: collapsed ? COLLAPSED_WIDTH : EXPANDED_WIDTH }}
         transition={shellMotion}
         style={{
           borderRadius: 14,
           overflow: 'hidden',
-          width: 'fit-content',
-          maxWidth: '100%',
+          maxWidth: 'calc(100vw - 32px - var(--safe-area-inset-left) - var(--safe-area-inset-right))',
         }}
       >
         <Box
           sx={{
+            // Fixed layout width — never shrink with the shell (that reflowed meters mid-anim).
+            width: EXPANDED_WIDTH,
+            boxSizing: 'border-box',
             bgcolor: (t) =>
               t.palette.mode === 'dark' ? 'rgba(28,28,30,0.82)' : 'rgba(255,255,255,0.82)',
             backdropFilter: 'saturate(180%) blur(20px)',
@@ -183,7 +194,6 @@ const UsageFloat: React.FC = () => {
               t.palette.mode === 'dark'
                 ? '0 8px 28px rgba(0,0,0,0.45)'
                 : '0 8px 28px rgba(0,0,0,0.08)',
-            // Constant padding — swapping px/py mid-layout was part of the jank.
             px: 1.5,
             py: 1.25,
             '@media (prefers-reduced-transparency: reduce)': {
@@ -193,14 +203,27 @@ const UsageFloat: React.FC = () => {
             },
           }}
         >
-          <Stack direction="row" alignItems="center" justifyContent="space-between" spacing={0.5}>
+          <Box sx={{ display: 'flex', alignItems: 'center', width: '100%' }}>
             <Typography
               variant="caption"
-              sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}
+              sx={{ fontWeight: 600, letterSpacing: '-0.01em', flexShrink: 0 }}
             >
               Usage
             </Typography>
-            <Stack direction="row" spacing={0} alignItems="center">
+            {/*
+              Spacer collapses with the shell so the toggle stays inside the 128px chip;
+              when expanded it pushes actions to the trailing edge.
+            */}
+            <Box
+              component={motion.div}
+              initial={false}
+              // Content area is 280 - 24 padding; leave room for label + both icon buttons.
+              animate={{ width: collapsed ? 0 : 120 }}
+              transition={shellMotion}
+              sx={{ flexShrink: 0, overflow: 'hidden' }}
+              aria-hidden
+            />
+            <Stack direction="row" spacing={0} alignItems="center" sx={{ flexShrink: 0, ml: 0.5 }}>
               <Tooltip title="Refresh">
                 <Box
                   component={motion.span}
@@ -247,45 +270,43 @@ const UsageFloat: React.FC = () => {
                 </Box>
               </Tooltip>
             </Stack>
-          </Stack>
+          </Box>
 
-          {/* Keep body mounted: clip with height instead of exit-fade (that left a blank panel). */}
+          {/* Pixel height (not 'auto') + no opacity fade — clip only, meters stay visible while shrinking. */}
           <motion.div
             initial={false}
-            animate={
-              collapsed
-                ? { height: 0, opacity: 0 }
-                : { height: 'auto', opacity: 1 }
-            }
-            transition={bodyMotion}
+            animate={{ height: collapsed ? 0 : bodyHeight }}
+            transition={shellMotion}
             style={{ overflow: 'hidden' }}
             aria-hidden={collapsed}
           >
-            {error ? (
-              <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
-                {error}
-              </Typography>
-            ) : (
-              <Stack spacing={1.25} sx={{ mt: 1.25 }}>
-                {(data?.meters ?? []).map((m) => (
-                  <MeterRow key={m.id} meter={m} />
-                ))}
-                {!data && loading ? (
-                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
-                    <CircularProgress size={18} />
-                  </Box>
-                ) : null}
-              </Stack>
-            )}
-            {data?.as_of ? (
-              <Typography
-                variant="caption"
-                color="text.disabled"
-                sx={{ display: 'block', mt: 1, fontSize: 10 }}
-              >
-                as of {new Date(data.as_of).toLocaleString()}
-              </Typography>
-            ) : null}
+            <Box ref={bodyInnerRef}>
+              {error ? (
+                <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
+                  {error}
+                </Typography>
+              ) : (
+                <Stack spacing={1.25} sx={{ mt: 1.25 }}>
+                  {(data?.meters ?? []).map((m) => (
+                    <MeterRow key={m.id} meter={m} />
+                  ))}
+                  {!data && loading ? (
+                    <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+                      <CircularProgress size={18} />
+                    </Box>
+                  ) : null}
+                </Stack>
+              )}
+              {data?.as_of ? (
+                <Typography
+                  variant="caption"
+                  color="text.disabled"
+                  sx={{ display: 'block', mt: 1, fontSize: 10 }}
+                >
+                  as of {new Date(data.as_of).toLocaleString()}
+                </Typography>
+              ) : null}
+            </Box>
           </motion.div>
         </Box>
       </motion.div>
