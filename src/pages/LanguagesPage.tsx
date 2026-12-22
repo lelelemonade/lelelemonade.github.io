@@ -715,12 +715,32 @@ const LanguagesPage: React.FC = () => {
                     '&:last-child': { pb: 1.5 },
                   }}
                 >
-                  <Typography
-                    variant="subtitle1"
-                    sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}
+                  <Box
+                    sx={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      gap: 1,
+                      minWidth: 0,
+                    }}
                   >
-                    {displayLemmaForWord(word)}
-                  </Typography>
+                    <Typography
+                      variant="subtitle1"
+                      sx={{
+                        fontWeight: 600,
+                        letterSpacing: '-0.01em',
+                        minWidth: 0,
+                      }}
+                      noWrap
+                    >
+                      {displayLemmaForWord(word)}
+                    </Typography>
+                    <Chip
+                      size="small"
+                      label={word.pos}
+                      variant="outlined"
+                      sx={{ flexShrink: 0 }}
+                    />
+                  </Box>
                   {word.matched_form ? (
                     <Typography
                       variant="body2"
@@ -751,6 +771,33 @@ const LanguagesPage: React.FC = () => {
                 alignItems="center"
                 sx={{ pr: 1.25, pl: 0.25, flexShrink: 0 }}
               >
+                {canWrite ? (
+                  <IconButton
+                    aria-label={word.learned ? 'Mark as unlearned' : 'Mark as learned'}
+                    size="small"
+                    disabled={togglingId === word.id}
+                    component={motion.button}
+                    {...(prefersReducedMotion ? {} : pressScale)}
+                    onClick={(e) => {
+                      e.preventDefault();
+                      e.stopPropagation();
+                      void toggleLearnedOnList(word);
+                    }}
+                    sx={{
+                      width: 32,
+                      height: 32,
+                      color: word.learned ? 'success.main' : 'action.active',
+                    }}
+                  >
+                    {word.learned ? (
+                      <CheckCircle fontSize="small" />
+                    ) : (
+                      <CheckCircleOutlined fontSize="small" />
+                    )}
+                  </IconButton>
+                ) : word.learned ? (
+                  <Chip size="small" label="Learned" color="success" variant="outlined" />
+                ) : null}
                 <SpeakButton
                   text={displayLemmaForWord(word)}
                   language={word.language}
@@ -782,34 +829,6 @@ const LanguagesPage: React.FC = () => {
                       : undefined
                   }
                 />
-                {canWrite ? (
-                  <IconButton
-                    aria-label={word.learned ? 'Mark as unlearned' : 'Mark as learned'}
-                    size="small"
-                    disabled={togglingId === word.id}
-                    component={motion.button}
-                    {...(prefersReducedMotion ? {} : pressScale)}
-                    onClick={(e) => {
-                      e.preventDefault();
-                      e.stopPropagation();
-                      void toggleLearnedOnList(word);
-                    }}
-                    sx={{
-                      width: 32,
-                      height: 32,
-                      color: word.learned ? 'success.main' : 'action.active',
-                    }}
-                  >
-                    {word.learned ? (
-                      <CheckCircle fontSize="small" />
-                    ) : (
-                      <CheckCircleOutlined fontSize="small" />
-                    )}
-                  </IconButton>
-                ) : word.learned ? (
-                  <Chip size="small" label="Learned" color="success" variant="outlined" />
-                ) : null}
-                <Chip size="small" label={word.pos} variant="outlined" />
               </Stack>
             </Card>
             );
