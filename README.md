@@ -14,8 +14,8 @@ This is my personal website built with React and Material UI. It features a resp
 
 ### Prerequisites
 
-- Node.js 24
-- pnpm
+- Node.js 26.15.1
+- pnpm 12.30.1
 
 ### Development
 
