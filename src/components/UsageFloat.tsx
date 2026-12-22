@@ -11,8 +11,8 @@ import {
 import CloseFullscreenIcon from '@mui/icons-material/CloseFullscreen';
 import OpenInFullIcon from '@mui/icons-material/OpenInFull';
 import RefreshIcon from '@mui/icons-material/Refresh';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
-import { appleSpring, pressScale } from '../utils/motion';
+import { motion, useReducedMotion } from 'framer-motion';
+import { appleSpring, cssEase, motionDuration, pressScale } from '../utils/motion';
 import { fetchUsageSnapshot, UsageMeter, UsageSnapshot } from '../utils/usageApi';
 
 const COLLAPSED_KEY = 'zhongli_usage_float_collapsed_v1';
@@ -135,6 +135,17 @@ const UsageFloat: React.FC = () => {
     });
   };
 
+  const shellMotion = prefersReducedMotion
+    ? { duration: 0 }
+    : appleSpring.snappy;
+  const bodyMotion = prefersReducedMotion
+    ? { duration: 0 }
+    : {
+        height: appleSpring.snappy,
+        // Fade slightly after the clip starts so we never flash an empty white panel.
+        opacity: { duration: motionDuration.micro, ease: cssEase.out },
+      };
+
   return (
     <Box
       sx={{
@@ -142,16 +153,23 @@ const UsageFloat: React.FC = () => {
         left: 'calc(16px + var(--safe-area-inset-left))',
         bottom: 'calc(16px + var(--safe-area-inset-bottom))',
         zIndex: (t) => t.zIndex.fab - 1,
-        maxWidth: collapsed ? 128 : 280,
-        width: collapsed ? 'auto' : 'calc(100vw - 32px - var(--safe-area-inset-left) - var(--safe-area-inset-right))',
+        // Stable outer cap; animated maxWidth lives on the shell so width doesn't jump.
+        width: 'calc(100vw - 32px - var(--safe-area-inset-left) - var(--safe-area-inset-right))',
+        maxWidth: 280,
         pointerEvents: 'auto',
         touchAction: 'manipulation',
       }}
     >
       <motion.div
-        layout={!prefersReducedMotion}
-        transition={prefersReducedMotion ? { duration: 0 } : appleSpring.snappy}
-        style={{ borderRadius: 14, overflow: 'hidden' }}
+        initial={false}
+        animate={{ maxWidth: collapsed ? 128 : 280 }}
+        transition={shellMotion}
+        style={{
+          borderRadius: 14,
+          overflow: 'hidden',
+          width: 'fit-content',
+          maxWidth: '100%',
+        }}
       >
         <Box
           sx={{
@@ -165,8 +183,9 @@ const UsageFloat: React.FC = () => {
               t.palette.mode === 'dark'
                 ? '0 8px 28px rgba(0,0,0,0.45)'
                 : '0 8px 28px rgba(0,0,0,0.08)',
-            px: collapsed ? 1.25 : 1.5,
-            py: collapsed ? 0.75 : 1.25,
+            // Constant padding — swapping px/py mid-layout was part of the jank.
+            px: 1.5,
+            py: 1.25,
             '@media (prefers-reduced-transparency: reduce)': {
               backdropFilter: 'none',
               WebkitBackdropFilter: 'none',
@@ -181,25 +200,33 @@ const UsageFloat: React.FC = () => {
             >
               Usage
             </Typography>
-            <Stack direction="row" spacing={0}>
-              {!collapsed ? (
-                <Tooltip title="Refresh">
-                  <Box
-                    component={motion.span}
-                    {...pressScale}
-                    sx={{ display: 'inline-flex' }}
+            <Stack direction="row" spacing={0} alignItems="center">
+              <Tooltip title="Refresh">
+                <Box
+                  component={motion.span}
+                  initial={false}
+                  animate={{
+                    width: collapsed ? 0 : 34,
+                    opacity: collapsed ? 0 : 1,
+                  }}
+                  transition={shellMotion}
+                  whileTap={
+                    collapsed || prefersReducedMotion ? undefined : { scale: 0.97 }
+                  }
+                  style={{ display: 'inline-flex', overflow: 'hidden' }}
+                >
+                  <IconButton
+                    size="small"
+                    aria-label="Refresh usage"
+                    onClick={() => void load()}
+                    disabled={loading || collapsed}
+                    tabIndex={collapsed ? -1 : 0}
+                    sx={{ flexShrink: 0 }}
                   >
-                    <IconButton
-                      size="small"
-                      aria-label="Refresh usage"
-                      onClick={() => void load()}
-                      disabled={loading}
-                    >
-                      {loading ? <CircularProgress size={14} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
-                    </IconButton>
-                  </Box>
-                </Tooltip>
-              ) : null}
+                    {loading ? <CircularProgress size={14} /> : <RefreshIcon sx={{ fontSize: 16 }} />}
+                  </IconButton>
+                </Box>
+              </Tooltip>
               <Tooltip title={collapsed ? 'Expand' : 'Collapse'}>
                 <Box
                   component={motion.span}
@@ -222,43 +249,44 @@ const UsageFloat: React.FC = () => {
             </Stack>
           </Stack>
 
-          <AnimatePresence initial={false}>
-            {!collapsed ? (
-              <motion.div
-                key="expanded"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -6 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={prefersReducedMotion ? undefined : { opacity: 0, y: -4 }}
-                transition={appleSpring.snappy}
-              >
-                {error ? (
-                  <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
-                    {error}
-                  </Typography>
-                ) : (
-                  <Stack spacing={1.25} sx={{ mt: 1.25 }}>
-                    {(data?.meters ?? []).map((m) => (
-                      <MeterRow key={m.id} meter={m} />
-                    ))}
-                    {!data && loading ? (
-                      <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
-                        <CircularProgress size={18} />
-                      </Box>
-                    ) : null}
-                  </Stack>
-                )}
-                {data?.as_of ? (
-                  <Typography
-                    variant="caption"
-                    color="text.disabled"
-                    sx={{ display: 'block', mt: 1, fontSize: 10 }}
-                  >
-                    as of {new Date(data.as_of).toLocaleString()}
-                  </Typography>
+          {/* Keep body mounted: clip with height instead of exit-fade (that left a blank panel). */}
+          <motion.div
+            initial={false}
+            animate={
+              collapsed
+                ? { height: 0, opacity: 0 }
+                : { height: 'auto', opacity: 1 }
+            }
+            transition={bodyMotion}
+            style={{ overflow: 'hidden' }}
+            aria-hidden={collapsed}
+          >
+            {error ? (
+              <Typography variant="caption" color="error" sx={{ display: 'block', mt: 1 }}>
+                {error}
+              </Typography>
+            ) : (
+              <Stack spacing={1.25} sx={{ mt: 1.25 }}>
+                {(data?.meters ?? []).map((m) => (
+                  <MeterRow key={m.id} meter={m} />
+                ))}
+                {!data && loading ? (
+                  <Box sx={{ display: 'flex', justifyContent: 'center', py: 1 }}>
+                    <CircularProgress size={18} />
+                  </Box>
                 ) : null}
-              </motion.div>
+              </Stack>
+            )}
+            {data?.as_of ? (
+              <Typography
+                variant="caption"
+                color="text.disabled"
+                sx={{ display: 'block', mt: 1, fontSize: 10 }}
+              >
+                as of {new Date(data.as_of).toLocaleString()}
+              </Typography>
             ) : null}
-          </AnimatePresence>
+          </motion.div>
         </Box>
       </motion.div>
     </Box>
