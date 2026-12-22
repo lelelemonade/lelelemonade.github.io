@@ -25,7 +25,7 @@ Personal site for **Zhongli** ([zhongli.dev](https://zhongli.dev)), deployed as 
 - **Preview build:** `pnpm preview`
 - **Lint:** `pnpm lint`
 
-CI uses **Node 24** and `pnpm install --frozen-lockfile` (see `.github/workflows/deploy.yml`).
+CI uses **Node 26.15.1** and `pnpm install --frozen-lockfile` (see `.github/workflows/deploy.yml`).
 
 ## Routing and hosting
 
