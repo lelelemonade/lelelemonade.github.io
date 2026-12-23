@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
     AppBar,
@@ -69,8 +70,10 @@ const MainLayout: React.FC = () => {
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [hasAdminSession, setHasAdminSession] = useState<boolean>(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const mobileOpenRef = useRef(false);
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
+  mobileOpenRef.current = mobileOpen;
 
   const visibleNavItems = navItems.filter((item) => !item.requiresSession || hasAdminSession);
 
@@ -117,9 +120,15 @@ const MainLayout: React.FC = () => {
     }
   };
 
-  /** Move focus to the menu button before the modal becomes aria-hidden. */
+  /**
+   * MUI's FocusTrap will yank focus back into Drawer-paper unless enforce is off.
+   * Move focus to the opener synchronously, then close so aria-hidden never wraps
+   * a focused descendant.
+   */
   const closeMobileDrawer = (): void => {
-    menuButtonRef.current?.focus({ preventScroll: true });
+    flushSync(() => {
+      menuButtonRef.current?.focus({ preventScroll: true });
+    });
     setMobileOpen(false);
   };
 
@@ -137,16 +146,22 @@ const MainLayout: React.FC = () => {
     }
   };
 
-  // Close after client navigations (drawer links). Focus the opener first so
-  // Drawer-paper is not focused under aria-hidden during MUI's exit.
+  // Close after client navigations (drawer links).
   useEffect(() => {
-    setMobileOpen((wasOpen) => {
-      if (wasOpen) {
-        menuButtonRef.current?.focus({ preventScroll: true });
-      }
-      return false;
-    });
+    if (!mobileOpenRef.current) return;
+    closeMobileDrawer();
+    // closeMobileDrawer is stable enough for pathname-only closes
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location.pathname]);
+
+  // With disableAutoFocus, land focus on the first nav link when the drawer opens.
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const firstLink = document.querySelector<HTMLElement>(
+      '.MuiDrawer-root a.MuiListItemButton-root',
+    );
+    firstLink?.focus({ preventScroll: true });
+  }, [mobileOpen]);
 
   const scrollToTop = (): void => {
     if (prefersReducedMotion) {
@@ -335,6 +350,8 @@ const MainLayout: React.FC = () => {
             open={mobileOpen}
             onClose={closeMobileDrawer}
             closeAfterTransition={false}
+            disableAutoFocus
+            disableEnforceFocus
             disableRestoreFocus
             transitionDuration={0}
             sx={{
