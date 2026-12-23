@@ -1,9 +1,9 @@
 import React from 'react';
 import { Link } from 'react-router-dom';
-import { Card, CardContent, CardMedia, Typography, Box, Chip } from '@mui/material';
+import { Chip } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
 import { CalendarToday as CalendarIcon } from '@mui/icons-material';
-import { appleSpring, cssEase, motionDuration } from '../utils/motion';
+import { appleSpring } from '../utils/motion';
 
 interface AnimatedCardProps {
   title: string;
@@ -17,17 +17,18 @@ interface AnimatedCardProps {
   titleComponent?: 'h2' | 'h3';
 }
 
-const AnimatedCard: React.FC<AnimatedCardProps> = ({ 
-  title, 
-  date, 
-  excerpt, 
-  image, 
-  link, 
+const AnimatedCard: React.FC<AnimatedCardProps> = ({
+  title,
+  date,
+  excerpt,
+  image,
+  link,
   tags = [],
   delay = 0,
   titleComponent = 'h3',
 }) => {
   const prefersReducedMotion = useReducedMotion();
+  const TitleTag = titleComponent;
 
   return (
     <motion.div
@@ -36,93 +37,47 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
       transition={{ ...appleSpring.default, delay: delay * 0.06 }}
       whileHover={prefersReducedMotion ? undefined : { y: -4 }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-      style={{ height: '100%' }}
+      className="h-full"
     >
-      <Card 
-        component={Link} 
-        to={link} 
-        sx={{ 
-          height: '100%', 
-          display: 'flex', 
-          flexDirection: 'column',
-          textDecoration: 'none',
-          color: 'text.primary',
-          overflow: 'hidden',
-        }}
+      <Link
+        to={link}
+        className="app-card flex h-full flex-col overflow-hidden text-app-text no-underline"
       >
-        {image && (
-          <CardMedia
-            component="img"
-            height="200"
-            image={image}
+        {image ? (
+          <img
+            src={image}
             alt={title}
-            sx={{
-              objectFit: 'cover',
-              transition: prefersReducedMotion
-                ? 'none'
-                : `transform ${motionDuration.uiMs}ms ${cssEase.out}`,
-              '@media (hover: hover) and (pointer: fine)': {
-                '&:hover': {
-                  transform: prefersReducedMotion ? 'none' : 'scale(1.03)',
-                },
-              },
-            }}
+            className="h-[200px] w-full object-cover motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out-ui hover-fine:motion-safe:hover:scale-[1.03]"
           />
-        )}
-        <CardContent sx={{ flexGrow: 1, p: 3 }}>
-          <Typography 
-            variant="h5" 
-            component={titleComponent}
-            gutterBottom
-            sx={{
-              fontWeight: 600,
-              letterSpacing: '-0.016em',
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-            }}
-          >
+        ) : null}
+        <div className="flex flex-1 flex-col p-6">
+          <TitleTag className="mb-2 line-clamp-2 text-xl font-semibold leading-[1.3] tracking-[-0.016em]">
             {title}
-          </Typography>
-          
-          <Box sx={{ display: 'flex', alignItems: 'center', mb: 2, color: 'text.secondary' }}>
-            <CalendarIcon fontSize="small" sx={{ mr: 1, opacity: 0.7 }} />
-            <Typography variant="body2">
-              {date}
-            </Typography>
-          </Box>
-          
-          <Typography 
-            variant="body2" 
-            color="text.secondary"
-            sx={{
-              mb: 2,
-              overflow: 'hidden',
-              textOverflow: 'ellipsis',
-              display: '-webkit-box',
-              WebkitLineClamp: 3,
-              WebkitBoxOrient: 'vertical',
-            }}
-          >
+          </TitleTag>
+
+          <div className="mb-4 flex items-center text-app-muted">
+            <CalendarIcon fontSize="small" className="mr-2 opacity-70" />
+            <span className="text-[0.9375rem] leading-[1.47] tracking-[-0.008em]">{date}</span>
+          </div>
+
+          <p className="mb-4 line-clamp-3 text-[0.9375rem] leading-[1.47] tracking-[-0.008em] text-app-muted">
             {excerpt}
-          </Typography>
-          
-          {tags.length > 0 && (
-            <Box sx={{ mt: 'auto', pt: 2 }}>
+          </p>
+
+          {tags.length > 0 ? (
+            <div className="mt-auto pt-4">
               {tags.map((tag, index) => (
-                <Chip 
-                  key={index} 
-                  label={tag} 
-                  size="small" 
-                  sx={{ mr: 0.5, mb: 0.5 }} 
+                <Chip
+                  key={index}
+                  label={tag}
+                  size="small"
+                  className="mb-1 mr-1"
                 />
               ))}
-            </Box>
-          )}
-        </CardContent>
-      </Card>
+            </div>
+          ) : null}
+        </div>
+      </Link>
     </motion.div>
   );
 };

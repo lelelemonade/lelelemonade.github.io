@@ -4,7 +4,6 @@ import Dialog from '@mui/material/Dialog';
 import DialogActions from '@mui/material/DialogActions';
 import DialogContent from '@mui/material/DialogContent';
 import DialogTitle from '@mui/material/DialogTitle';
-import Typography from '@mui/material/Typography';
 import { motion, useReducedMotion } from 'framer-motion';
 import { pressScale } from '../utils/motion';
 import { clearSpeechFailure, subscribeSpeechFailure } from '../utils/speechFailure';
@@ -38,36 +37,23 @@ const SpeechFailureDialog: React.FC = () => {
       maxWidth="sm"
       aria-labelledby="speak-failure-title"
     >
-      <DialogTitle id="speak-failure-title" sx={{ letterSpacing: '-0.02em', pb: 1 }}>
+      <DialogTitle id="speak-failure-title" className="pb-2 tracking-[-0.02em]">
         Voice playback failed
       </DialogTitle>
       <DialogContent>
-        <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0, mb: 1.5 }}>
+        <p className="mb-3 text-[0.9375rem] leading-[1.47] tracking-normal text-app-muted">
           The browser did not play this word. Copy the report below for iOS troubleshooting.
-        </Typography>
-        <Typography
-          component="pre"
-          variant="caption"
-          sx={{
-            m: 0,
-            p: 1.5,
-            letterSpacing: 0,
-            whiteSpace: 'pre-wrap',
-            wordBreak: 'break-word',
-            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
-            bgcolor: 'action.hover',
-            borderRadius: 1,
-          }}
-        >
+        </p>
+        <pre className="m-0 rounded-md bg-app-hover p-3 font-mono text-xs leading-[1.35] tracking-normal break-words whitespace-pre-wrap text-app-text">
           {failure}
-        </Typography>
+        </pre>
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions className="px-6 pb-4">
         <Button
           onClick={() => void copyFailure()}
           component={motion.button}
           {...(prefersReducedMotion ? {} : pressScale)}
-          sx={{ textTransform: 'none' }}
+          className="!normal-case"
         >
           {copied ? 'Copied' : 'Copy'}
         </Button>
@@ -75,7 +61,7 @@ const SpeechFailureDialog: React.FC = () => {
           onClick={() => clearSpeechFailure()}
           component={motion.button}
           {...(prefersReducedMotion ? {} : pressScale)}
-          sx={{ textTransform: 'none' }}
+          className="!normal-case"
         >
           Close
         </Button>
