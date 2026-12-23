@@ -45,6 +45,7 @@ import {
 } from '../utils/financeCategorize';
 import { parseSparkasseKontoauszug, sha256Hex } from '../utils/financePdfParser';
 import { uploadFinancePdf } from '../utils/financeR2';
+import { blurActiveElement } from '../utils/focus';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 
 function formatEur(cents: number): string {
@@ -519,7 +520,10 @@ const FinancePage: React.FC = () => {
                   <motion.div key={sub.group_key || sub.payee} {...pressScale} style={{ minWidth: 0 }}>
                     <Chip
                       clickable
-                      onClick={() => setSelectedSubscription(sub)}
+                      onClick={() => {
+                        blurActiveElement();
+                        setSelectedSubscription(sub);
+                      }}
                       label={`${sub.payee} · ${formatEur(sub.typical_amount_cents)} · ${sub.charge_count}×`}
                       variant="outlined"
                       sx={{
@@ -566,7 +570,10 @@ const FinancePage: React.FC = () => {
                       key={txn.id}
                       hover
                       sx={{ cursor: 'pointer' }}
-                      onClick={() => setSelected(txn)}
+                      onClick={() => {
+                        blurActiveElement();
+                        setSelected(txn);
+                      }}
                     >
                       <TableCell>{txn.booking_date ?? '—'}</TableCell>
                       <TableCell sx={{ maxWidth: 280, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -655,7 +662,7 @@ const FinancePage: React.FC = () => {
         }}
       >
         {selected && (
-          <Stack spacing={1.5}>
+          <Stack spacing={1.5} tabIndex={-1} autoFocus>
             <Typography variant="h6" sx={{ fontWeight: 650, letterSpacing: '-0.02em' }}>
               Transaction
             </Typography>
@@ -697,7 +704,7 @@ const FinancePage: React.FC = () => {
         }}
       >
         {selectedSubscription && (
-          <Stack spacing={2}>
+          <Stack spacing={2} tabIndex={-1} autoFocus>
             <Box>
               <Typography variant="h6" sx={{ fontWeight: 650, letterSpacing: '-0.02em' }}>
                 {selectedSubscription.payee}

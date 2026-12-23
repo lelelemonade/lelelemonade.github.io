@@ -35,6 +35,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from '../hooks/useTheme';
 import { pageTransition } from '../utils/motion';
 import { scrollWindowTo } from '../utils/scroll';
+import { blurActiveElement } from '../utils/focus';
 import SpeechFailureDialog from '../components/SpeechFailureDialog';
 import { tryPasskeyAdminLogin } from '../utils/authService';
 
@@ -117,7 +118,9 @@ const MainLayout: React.FC = () => {
   };
 
   const handleDrawerToggle = (): void => {
-    setMobileOpen(!mobileOpen);
+    // Blur the hamburger (or other trigger) before Modal sets aria-hidden on #root.
+    if (!mobileOpen) blurActiveElement();
+    setMobileOpen((open) => !open);
   };
 
   const scrollToTop = (): void => {
@@ -129,7 +132,11 @@ const MainLayout: React.FC = () => {
   };
 
   const drawer = (
-    <Box onClick={handleDrawerToggle} sx={{ textAlign: 'left', pt: 1 }}>
+    <Box
+      onClick={handleDrawerToggle}
+      tabIndex={-1}
+      sx={{ textAlign: 'left', pt: 1, outline: 'none' }}
+    >
       <Typography
         variant="h6"
         component="p"
