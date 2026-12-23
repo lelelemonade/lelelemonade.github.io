@@ -12,7 +12,7 @@ Personal site for **Zhongli** ([zhongli.dev](https://zhongli.dev)), deployed as 
 |------|--------|
 | UI | React 19, TypeScript |
 | Build | Vite 6 (`@vitejs/plugin-react`) |
-| Styling / components | MUI v7 (`@mui/material`, Emotion) |
+| Styling / components | MUI v7 (`@mui/material`, Emotion) + Tailwind CSS v4 (`@tailwindcss/vite`) |
 | Routing | `react-router-dom` v7 |
 | Animations | Framer Motion |
 | Markdown | `react-markdown`, `remark-gfm`, `rehype-raw` |
