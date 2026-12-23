@@ -647,6 +647,7 @@ const FinancePage: React.FC = () => {
         anchor="right"
         open={!!selected}
         onClose={() => setSelected(null)}
+        closeAfterTransition={false}
         PaperProps={{
           sx: {
             width: { xs: '100%', sm: 420 },

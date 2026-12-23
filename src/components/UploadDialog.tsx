@@ -95,7 +95,7 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
   };
 
   return (
-    <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
+    <Dialog open={open} onClose={handleClose} closeAfterTransition={false} maxWidth="sm" fullWidth>
       <DialogTitle className="relative pr-12">
         Upload Stickers
         <IconButton

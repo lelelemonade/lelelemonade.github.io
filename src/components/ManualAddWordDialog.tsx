@@ -215,7 +215,13 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
   const existingHit = draft?.existing.find((hit) => sameLemma(hit.lemma, draft.lemma));
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={busy ? undefined : onClose}
+      closeAfterTransition={false}
+      fullWidth
+      maxWidth="sm"
+    >
       <DialogTitle className="pb-2 tracking-[-0.02em]">Add word</DialogTitle>
       <DialogContent>
         {phase === 'ask' ? (
