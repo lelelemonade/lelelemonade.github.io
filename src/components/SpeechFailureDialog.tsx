@@ -33,6 +33,7 @@ const SpeechFailureDialog: React.FC = () => {
     <Dialog
       open={failure !== null}
       onClose={() => clearSpeechFailure()}
+      closeAfterTransition={false}
       fullWidth
       maxWidth="sm"
       aria-labelledby="speak-failure-title"

@@ -124,7 +124,13 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
     progress.total > 0 ? Math.round((progress.done / progress.total) * 100) : 0;
 
   return (
-    <Dialog open={open} onClose={loading ? undefined : onClose} fullWidth maxWidth="sm">
+    <Dialog
+      open={open}
+      onClose={loading ? undefined : onClose}
+      closeAfterTransition={false}
+      fullWidth
+      maxWidth="sm"
+    >
       <DialogTitle>Import German CSV</DialogTitle>
       <DialogContent className="flex flex-col gap-4 pt-2">
         <Typography variant="body2" color="text.secondary">

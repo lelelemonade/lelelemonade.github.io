@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
     AppBar,
@@ -68,6 +68,7 @@ const MainLayout: React.FC = () => {
   const [scrolled, setScrolled] = useState<boolean>(false);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [hasAdminSession, setHasAdminSession] = useState<boolean>(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
 
@@ -117,7 +118,16 @@ const MainLayout: React.FC = () => {
   };
 
   const handleDrawerToggle = (): void => {
-    setMobileOpen(!mobileOpen);
+    setMobileOpen((prev) => {
+      const next = !prev;
+      // Opening: blur the hamburger so focus is not trapped under #root[aria-hidden]
+      // (Chrome blocks that). Closing: closeAfterTransition={false} clears aria-hidden
+      // before focus returns to the opener.
+      if (next) {
+        menuButtonRef.current?.blur();
+      }
+      return next;
+    });
   };
 
   const scrollToTop = (): void => {
@@ -218,6 +228,7 @@ const MainLayout: React.FC = () => {
         >
           <Toolbar sx={{ minHeight: { xs: 56, md: 64 }, touchAction: 'manipulation' }}>
             <IconButton
+              ref={menuButtonRef}
               color="inherit"
               aria-label="open drawer"
               edge="start"
@@ -305,6 +316,7 @@ const MainLayout: React.FC = () => {
             variant="temporary"
             open={mobileOpen}
             onClose={handleDrawerToggle}
+            closeAfterTransition={false}
             ModalProps={{
               keepMounted: true,
             }}
