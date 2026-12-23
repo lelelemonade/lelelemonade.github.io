@@ -2,6 +2,7 @@ import React from 'react'
 import ReactDOM from 'react-dom/client'
 import { HashRouter } from 'react-router-dom'
 import App from './App'
+import MuiCssLayerRoot from './MuiCssLayerRoot'
 import './index.css'
 import { initAppUpdates } from './utils/appUpdate'
 import { ensureEntryHash } from './utils/pwaEntry'
@@ -21,9 +22,11 @@ if (!rootElement) {
 
 ReactDOM.createRoot(rootElement).render(
   <React.StrictMode>
-    <HashRouter>
-      <App />
-    </HashRouter>
+    <MuiCssLayerRoot>
+      <HashRouter>
+        <App />
+      </HashRouter>
+    </MuiCssLayerRoot>
   </React.StrictMode>,
 )
 

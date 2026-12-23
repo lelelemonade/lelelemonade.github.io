@@ -1,5 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { flushSync } from 'react-dom';
+import React, { useState, useEffect } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
     AppBar,
@@ -17,7 +16,8 @@ import {
     Zoom,
     CssBaseline,
     ThemeProvider,
-    Theme, ListItemButton
+    Theme,
+    ListItemButton,
 } from '@mui/material';
 import { 
   Menu as MenuIcon, 
@@ -69,11 +69,8 @@ const MainLayout: React.FC = () => {
   const [scrolled, setScrolled] = useState<boolean>(false);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [hasAdminSession, setHasAdminSession] = useState<boolean>(false);
-  const menuButtonRef = useRef<HTMLButtonElement>(null);
-  const mobileOpenRef = useRef(false);
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
-  mobileOpenRef.current = mobileOpen;
 
   const visibleNavItems = navItems.filter((item) => !item.requiresSession || hasAdminSession);
 
@@ -120,48 +117,9 @@ const MainLayout: React.FC = () => {
     }
   };
 
-  /**
-   * MUI's FocusTrap will yank focus back into Drawer-paper unless enforce is off.
-   * Move focus to the opener synchronously, then close so aria-hidden never wraps
-   * a focused descendant.
-   */
-  const closeMobileDrawer = (): void => {
-    flushSync(() => {
-      menuButtonRef.current?.focus({ preventScroll: true });
-    });
-    setMobileOpen(false);
-  };
-
-  const openMobileDrawer = (): void => {
-    // Opening: blur the hamburger so it is not focused under #root[aria-hidden].
-    menuButtonRef.current?.blur();
-    setMobileOpen(true);
-  };
-
   const handleDrawerToggle = (): void => {
-    if (mobileOpen) {
-      closeMobileDrawer();
-    } else {
-      openMobileDrawer();
-    }
+    setMobileOpen(!mobileOpen);
   };
-
-  // Close after client navigations (drawer links).
-  useEffect(() => {
-    if (!mobileOpenRef.current) return;
-    closeMobileDrawer();
-    // closeMobileDrawer is stable enough for pathname-only closes
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.pathname]);
-
-  // With disableAutoFocus, land focus on the first nav link when the drawer opens.
-  useEffect(() => {
-    if (!mobileOpen) return;
-    const firstLink = document.querySelector<HTMLElement>(
-      '.MuiDrawer-root a.MuiListItemButton-root',
-    );
-    firstLink?.focus({ preventScroll: true });
-  }, [mobileOpen]);
 
   const scrollToTop = (): void => {
     if (prefersReducedMotion) {
@@ -172,7 +130,7 @@ const MainLayout: React.FC = () => {
   };
 
   const drawer = (
-    <Box sx={{ textAlign: 'left', pt: 1 }}>
+    <Box onClick={handleDrawerToggle} sx={{ textAlign: 'left', pt: 1 }}>
       <Typography
         variant="h6"
         component="p"
@@ -261,7 +219,6 @@ const MainLayout: React.FC = () => {
         >
           <Toolbar sx={{ minHeight: { xs: 56, md: 64 }, touchAction: 'manipulation' }}>
             <IconButton
-              ref={menuButtonRef}
               color="inherit"
               aria-label="open drawer"
               edge="start"
@@ -348,12 +305,10 @@ const MainLayout: React.FC = () => {
           <Drawer
             variant="temporary"
             open={mobileOpen}
-            onClose={closeMobileDrawer}
-            closeAfterTransition={false}
-            disableAutoFocus
-            disableEnforceFocus
-            disableRestoreFocus
-            transitionDuration={0}
+            onClose={handleDrawerToggle}
+            ModalProps={{
+              keepMounted: true,
+            }}
             sx={{
               display: { xs: 'block', md: 'none' },
               '& .MuiDrawer-paper': {
