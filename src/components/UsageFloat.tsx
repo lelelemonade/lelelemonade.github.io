@@ -66,7 +66,7 @@ const MeterRow: React.FC<{ meter: UsageMeter }> = ({ meter }) => {
   const color = barColor(pct);
   return (
     <Box>
-      <Stack direction="row" justifyContent="space-between" alignItems="baseline" spacing={1}>
+      <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Typography variant="caption" sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}>
           {meter.provider} · {meter.label}
         </Typography>
@@ -223,7 +223,7 @@ const UsageFloat: React.FC = () => {
               sx={{ flexShrink: 0, overflow: 'hidden' }}
               aria-hidden
             />
-            <Stack direction="row" spacing={0} alignItems="center" sx={{ flexShrink: 0, ml: 0.5 }}>
+            <Stack direction="row" spacing={0} sx={{ flexShrink: 0, ml: 0.5, alignItems: 'center' }}>
               <Tooltip title="Refresh">
                 <Box
                   component={motion.span}
