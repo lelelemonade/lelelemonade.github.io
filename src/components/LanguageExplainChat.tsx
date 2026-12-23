@@ -328,7 +328,7 @@ const LanguageExplainChat: React.FC = () => {
               </Typography>
 
               {!turn.result && !turn.error ? (
-                <Stack direction="row" spacing={1} alignItems="center">
+                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
                   <CircularProgress size={16} />
                   <Typography variant="body2" color="text.secondary">
                     Thinking…
@@ -369,9 +369,8 @@ const LanguageExplainChat: React.FC = () => {
                         <Stack
                           direction="row"
                           spacing={0.75}
-                          flexWrap="wrap"
                           useFlexGap
-                          sx={{ minWidth: 0, width: '100%' }}
+                          sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap' }}
                         >
                           {alts.map((a) => (
                             <Chip
@@ -410,11 +409,14 @@ const LanguageExplainChat: React.FC = () => {
                       <Stack
                         direction="row"
                         spacing={1}
-                        alignItems="center"
-                        justifyContent="space-between"
-                        flexWrap="wrap"
                         useFlexGap
-                        sx={{ mb: 1, minWidth: 0 }}
+                        sx={{
+                          mb: 1,
+                          minWidth: 0,
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          flexWrap: 'wrap',
+                        }}
                       >
                         <Typography variant="subtitle2" sx={{ letterSpacing: 0 }}>
                           Proposed words
@@ -449,10 +451,13 @@ const LanguageExplainChat: React.FC = () => {
                             <Stack
                               direction="row"
                               spacing={0.75}
-                              alignItems="center"
-                              flexWrap="wrap"
                               useFlexGap
-                              sx={{ mb: 0.5, minWidth: 0 }}
+                              sx={{
+                                mb: 0.5,
+                                minWidth: 0,
+                                alignItems: 'center',
+                                flexWrap: 'wrap',
+                              }}
                             >
                               <Chip size="small" label={langLabel(p.language)} />
                               <Chip size="small" label={p.pos} variant="outlined" />
@@ -513,7 +518,7 @@ const LanguageExplainChat: React.FC = () => {
         </Stack>
       </Box>
 
-      <Stack direction="row" spacing={1} alignItems="flex-end">
+      <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-end' }}>
         <TextField
           fullWidth
           size="small"

@@ -253,9 +253,11 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
-        alignItems={{ sm: 'center' }}
-        justifyContent="space-between"
-        sx={{ mb: 1.5 }}
+        sx={{
+          mb: 1.5,
+          alignItems: { sm: 'center' },
+          justifyContent: 'space-between',
+        }}
       >
         <Box>
           <Typography
@@ -269,7 +271,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
             fix (same path as cron / add word).
           </Typography>
         </Box>
-        <Stack direction="row" spacing={1} flexShrink={0}>
+        <Stack direction="row" spacing={1} sx={{ flexShrink: 0 }}>
           {remaining > 0 ? (
             <Button
               component={motion.button}
@@ -304,7 +306,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
       ) : null}
 
       {loading ? (
-        <Stack direction="row" spacing={1} alignItems="center" sx={{ py: 2 }}>
+        <Stack direction="row" spacing={1} sx={{ py: 2, alignItems: 'center' }}>
           <CircularProgress size={18} />
           <Typography variant="body2" color="text.secondary">
             Running audit…
@@ -334,10 +336,8 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
             <Stack
               direction="row"
               spacing={1}
-              alignItems="center"
-              flexWrap="wrap"
               useFlexGap
-              sx={{ mb: 1 }}
+              sx={{ mb: 1, alignItems: 'center', flexWrap: 'wrap' }}
             >
               <Typography variant="subtitle2" sx={{ letterSpacing: 0 }}>
                 {kindLabel(proposal.kind)}

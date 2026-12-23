@@ -432,10 +432,12 @@ const FinancePage: React.FC = () => {
     <Container maxWidth="lg" sx={{ py: { xs: 3, md: 5 }, pb: 10, overflowX: 'clip', width: '100%' }}>
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
-        justifyContent="space-between"
-        alignItems={{ xs: 'stretch', sm: 'flex-end' }}
         spacing={2}
-        sx={{ mb: 3 }}
+        sx={{
+          mb: 3,
+          justifyContent: 'space-between',
+          alignItems: { xs: 'stretch', sm: 'flex-end' },
+        }}
       >
         <Box>
           <Typography variant="h3" sx={{ fontWeight: 700, letterSpacing: '-0.03em' }}>
