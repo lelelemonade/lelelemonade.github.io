@@ -45,7 +45,7 @@ import {
 } from '../utils/financeCategorize';
 import { parseSparkasseKontoauszug, sha256Hex } from '../utils/financePdfParser';
 import { uploadFinancePdf } from '../utils/financeR2';
-import { blurActiveElement } from '../utils/focus';
+import { blurActiveElement, restoreFocus } from '../utils/focus';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 
 function formatEur(cents: number): string {
@@ -653,7 +653,10 @@ const FinancePage: React.FC = () => {
       <Drawer
         anchor="right"
         open={!!selected}
-        onClose={() => setSelected(null)}
+        onClose={() => {
+          restoreFocus(null);
+          setSelected(null);
+        }}
         PaperProps={{
           sx: {
             width: { xs: '100%', sm: 420 },
@@ -695,7 +698,10 @@ const FinancePage: React.FC = () => {
       <Drawer
         anchor="right"
         open={!!selectedSubscription}
-        onClose={() => setSelectedSubscription(null)}
+        onClose={() => {
+          restoreFocus(null);
+          setSelectedSubscription(null);
+        }}
         PaperProps={{
           sx: {
             width: { xs: '100%', sm: 440 },
