@@ -1,12 +1,13 @@
 /*
- * Tailwind theme + utilities only — MUI CssBaseline owns most document reset.
- * Keep our own resets in @layer base so utility classes (p-*, m-*, gap-*) can
- * override them. Unlayered * { padding:0 } beats @layer utilities and was
- * wiping card/dialog spacing after the migration.
+ * Official MUI + Tailwind v4 layer order (mui before utilities):
+ * https://mui.com/material-ui/integrations/tailwindcss/tailwindcss-v4/
+ * Theme/utilities only — skip Tailwind preflight; Mui CssBaseline + @layer base
+ * own the document reset. Resets stay in @layer base so spacing utilities win.
  */
-@layer theme, base, components, utilities;
+@layer theme, base, mui, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
+@source "./**/*.{js,ts,jsx,tsx}";
 
 /* App theme toggle sets data-theme on <html> (see useTheme). */
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
