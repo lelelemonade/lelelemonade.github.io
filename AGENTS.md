@@ -12,7 +12,7 @@ Personal site for **Zhongli** ([zhongli.dev](https://zhongli.dev)), deployed as 
 |------|--------|
 | UI | React 19, TypeScript |
 | Build | Vite 6 (`@vitejs/plugin-react`) |
-| Styling / components | MUI v7 (`@mui/material`, Emotion) |
+| Styling / components | MUI v7 (`@mui/material`, Emotion) + Tailwind CSS v4 (`@tailwindcss/vite`) |
 | Routing | `react-router-dom` v7 |
 | Animations | Framer Motion |
 | Markdown | `react-markdown`, `remark-gfm`, `rehype-raw` |
@@ -56,7 +56,7 @@ All mount the same **`App`** and router tree; only bootstrap and SW behavior dif
 | `src/components/*.tsx` | Reusable UI (e.g. `MarkdownRenderer`, `StickerCard`, `UploadDialog`) |
 | `src/hooks/useTheme.ts` | Theme / light–dark behavior |
 | `src/context/AnalyticsContext.tsx` | Analytics wiring |
-| `src/index.css`, `src/App.css` | Global / app styles |
+| `src/index.css` | Global styles + Tailwind v4 theme tokens |
 | `src/utils/markdownLoader.ts` | Blog/news: `import.meta.glob` over markdown, YAML frontmatter |
 | `src/utils/s3Service.ts` | R2 list/upload for stickers (temporary creds from Cloudflare Worker) |
 | `src/utils/stickerLoader.ts` | Sticker loading helpers |

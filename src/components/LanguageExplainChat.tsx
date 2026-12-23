@@ -452,12 +452,7 @@ const LanguageExplainChat: React.FC = () => {
                               direction="row"
                               spacing={0.75}
                               useFlexGap
-                              sx={{
-                                mb: 0.5,
-                                minWidth: 0,
-                                alignItems: 'center',
-                                flexWrap: 'wrap',
-                              }}
+                              sx={{ mb: 0.5, minWidth: 0, alignItems: 'center', flexWrap: 'wrap' }}
                             >
                               <Chip size="small" label={langLabel(p.language)} />
                               <Chip size="small" label={p.pos} variant="outlined" />

@@ -66,11 +66,7 @@ const MeterRow: React.FC<{ meter: UsageMeter }> = ({ meter }) => {
   const color = barColor(pct);
   return (
     <Box>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}
-      >
+      <Stack direction="row" spacing={1} sx={{ justifyContent: 'space-between', alignItems: 'baseline' }}>
         <Typography variant="caption" sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}>
           {meter.provider} · {meter.label}
         </Typography>

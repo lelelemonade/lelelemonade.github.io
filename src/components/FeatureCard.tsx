@@ -1,5 +1,4 @@
 import React from 'react';
-import { Paper, Typography, Box } from '@mui/material';
 import { motion, useReducedMotion } from 'framer-motion';
 import { appleSpring } from '../utils/motion';
 
@@ -21,41 +20,20 @@ const FeatureCard: React.FC<FeatureCardProps> = ({ icon, title, description, del
       whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
     >
-      <Paper
-        elevation={0}
-        sx={{
-          p: 3,
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          borderRadius: 3,
-          overflow: 'hidden',
-          border: 1,
-          borderColor: 'divider',
-          backgroundColor: 'background.paper',
-        }}
-      >
-        <Box sx={{ display: 'flex', alignItems: 'center', mb: 1.5 }}>
-          <Box 
-            sx={{ 
-              mr: 1.5, 
-              color: 'primary.main',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-          >
+      <article className="app-card h-full p-6">
+        <div className="mb-3 flex items-center">
+          <div className="mr-3 flex items-center justify-center text-app-primary">
             {icon}
-          </Box>
-          <Typography variant="h6" component="h3" sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}>
+          </div>
+          <h3 className="text-[1.0625rem] font-semibold leading-[1.35] tracking-[-0.01em] text-app-text">
             {title}
-          </Typography>
-        </Box>
-        
-        <Typography variant="body2" color="text.secondary" sx={{ flexGrow: 1 }}>
+          </h3>
+        </div>
+
+        <p className="flex-1 text-[0.9375rem] leading-[1.47] tracking-[-0.008em] text-app-muted">
           {description}
-        </Typography>
-      </Paper>
+        </p>
+      </article>
     </motion.div>
   );
 };

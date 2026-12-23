@@ -657,6 +657,7 @@ const FinancePage: React.FC = () => {
           restoreFocus(null);
           setSelected(null);
         }}
+        closeAfterTransition={false}
         PaperProps={{
           sx: {
             width: { xs: '100%', sm: 420 },
@@ -702,6 +703,7 @@ const FinancePage: React.FC = () => {
           restoreFocus(null);
           setSelectedSubscription(null);
         }}
+        closeAfterTransition={false}
         PaperProps={{
           sx: {
             width: { xs: '100%', sm: 440 },

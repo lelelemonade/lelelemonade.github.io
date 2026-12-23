@@ -253,11 +253,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
         spacing={1}
-        sx={{
-          mb: 1.5,
-          alignItems: { sm: 'center' },
-          justifyContent: 'space-between',
-        }}
+        sx={{ mb: 1.5, alignItems: { sm: 'center' }, justifyContent: 'space-between' }}
       >
         <Box>
           <Typography

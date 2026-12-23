@@ -2,14 +2,12 @@ import React, { useEffect, useState } from 'react';
 import { Link as RouterLink } from 'react-router-dom';
 import {
   Alert,
-  Box,
   Button,
   Dialog,
   DialogActions,
   DialogContent,
   DialogTitle,
   MenuItem,
-  Stack,
   TextField,
   ToggleButton,
   ToggleButtonGroup,
@@ -217,15 +215,21 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
   const existingHit = draft?.existing.find((hit) => sameLemma(hit.lemma, draft.lemma));
 
   return (
-    <Dialog open={open} onClose={busy ? undefined : onClose} fullWidth maxWidth="sm">
-      <DialogTitle sx={{ letterSpacing: '-0.02em', pb: 1 }}>Add word</DialogTitle>
+    <Dialog
+      open={open}
+      onClose={busy ? undefined : onClose}
+      closeAfterTransition={false}
+      fullWidth
+      maxWidth="sm"
+    >
+      <DialogTitle className="pb-2 tracking-[-0.02em]">Add word</DialogTitle>
       <DialogContent>
         {phase === 'ask' ? (
-          <Stack spacing={2} sx={{ pt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
+          <div className="flex flex-col gap-4 pt-1">
+            <p className="text-[0.9375rem] leading-[1.47] tracking-normal text-app-muted">
               Type a German, English, or Japanese word. Suggested meaning, frequency, and
               related words stay here until you approve them.
-            </Typography>
+            </p>
             <TextField
               autoFocus
               fullWidth
@@ -256,12 +260,12 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
               <ToggleButton value="en">English</ToggleButton>
               <ToggleButton value="ja">Japanese</ToggleButton>
             </ToggleButtonGroup>
-          </Stack>
+          </div>
         ) : draft ? (
-          <Stack spacing={2} sx={{ pt: 0.5 }}>
-            <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
+          <div className="flex flex-col gap-4 pt-1">
+            <p className="text-[0.9375rem] leading-[1.47] tracking-normal text-app-muted">
               {langLabel(draft.language)} suggestions. Edit anything, then approve to save.
-            </Typography>
+            </p>
             {existingHit ? (
               <Alert severity="warning">
                 {draft.lemma} is already saved ({existingHit.pos}). New duplicates are
@@ -322,7 +326,7 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
               />
             ) : null}
             {draft.language === 'de' && draft.pos === 'noun' ? (
-              <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1.5}>
+              <div className="flex flex-col gap-3 sm:flex-row">
                 <TextField
                   select
                   fullWidth
@@ -345,9 +349,9 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
                   disabled={busy}
                   onChange={(e) => setDraft({ ...draft, plural: e.target.value })}
                 />
-              </Stack>
+              </div>
             ) : null}
-            <Typography variant="subtitle2" sx={{ letterSpacing: '-0.01em' }}>
+            <Typography variant="subtitle2" className="tracking-[-0.01em]">
               Related words
             </Typography>
             {LINK_LANGS.filter((lang) => lang !== draft.language).map((lang) => (
@@ -367,67 +371,55 @@ const ManualAddWordDialog: React.FC<ManualAddWordDialogProps> = ({
               />
             ))}
             {draft.sensesPreview.length > 0 ? (
-              <Box>
-                <Typography variant="subtitle2" sx={{ letterSpacing: '-0.01em', mb: 1 }}>
+              <div>
+                <Typography variant="subtitle2" className="mb-2 tracking-[-0.01em]">
                   Wiktionary preview
                 </Typography>
-                <Typography
-                  variant="body2"
-                  color="text.secondary"
-                  sx={{ letterSpacing: 0, mb: 1.5 }}
-                >
+                <p className="mb-3 text-[0.9375rem] leading-[1.47] tracking-normal text-app-muted">
                   Saved on approve via the same enrichment as the word-fix cron.
-                </Typography>
-                <Stack spacing={1.5}>
+                </p>
+                <div className="flex flex-col gap-3">
                   {draft.sensesPreview.map((sense, senseIndex) => {
                     const gloss = sense.glosses_zh.filter(Boolean).join(' / ');
                     const examples = sense.examples ?? [];
                     if (!gloss && examples.length === 0) return null;
                     return (
-                      <Box
+                      <div
                         key={`sense-${senseIndex}`}
-                        sx={{
-                          py: 1,
-                          borderTop: senseIndex === 0 ? 0 : '1px solid',
-                          borderColor: 'divider',
-                        }}
+                        className={`py-2 ${senseIndex === 0 ? '' : 'border-t border-app-divider'}`}
                       >
                         {gloss ? (
-                          <Typography variant="body2" sx={{ letterSpacing: 0, mb: 0.5 }}>
+                          <p className="mb-1 text-[0.9375rem] leading-[1.47] tracking-normal text-app-text">
                             {gloss}
-                          </Typography>
+                          </p>
                         ) : null}
                         {examples.map((example, exampleIndex) => (
-                          <Box key={`ex-${senseIndex}-${exampleIndex}`} sx={{ mt: 0.75 }}>
-                            <Typography variant="body2" sx={{ letterSpacing: 0 }}>
+                          <div key={`ex-${senseIndex}-${exampleIndex}`} className="mt-1.5">
+                            <p className="text-[0.9375rem] leading-[1.47] tracking-normal text-app-text">
                               {example.sentence}
-                            </Typography>
+                            </p>
                             {example.translation_zh ? (
-                              <Typography
-                                variant="body2"
-                                color="text.secondary"
-                                sx={{ letterSpacing: 0 }}
-                              >
+                              <p className="text-[0.9375rem] leading-[1.47] tracking-normal text-app-muted">
                                 {example.translation_zh}
-                              </Typography>
+                              </p>
                             ) : null}
-                          </Box>
+                          </div>
                         ))}
-                      </Box>
+                      </div>
                     );
                   })}
-                </Stack>
-              </Box>
+                </div>
+              </div>
             ) : null}
-          </Stack>
+          </div>
         ) : null}
         {error ? (
-          <Alert severity="error" sx={{ mt: 2 }} onClose={() => setError(null)}>
+          <Alert severity="error" className="mt-4" onClose={() => setError(null)}>
             {error}
           </Alert>
         ) : null}
       </DialogContent>
-      <DialogActions sx={{ px: 3, pb: 2 }}>
+      <DialogActions className="px-6 pb-4">
         {phase === 'review' ? (
           <Button
             component={motion.button}

@@ -16,7 +16,8 @@ import {
     Zoom,
     CssBaseline,
     ThemeProvider,
-    Theme, ListItemButton
+    Theme,
+    ListItemButton,
 } from '@mui/material';
 import { 
   Menu as MenuIcon, 
@@ -321,6 +322,7 @@ const MainLayout: React.FC = () => {
             variant="temporary"
             open={mobileOpen}
             onClose={() => setDrawerOpen(false)}
+            closeAfterTransition={false}
             sx={{
               display: { xs: 'block', md: 'none' },
               '& .MuiDrawer-paper': {
