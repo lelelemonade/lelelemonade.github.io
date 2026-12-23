@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Outlet, Link, useLocation } from 'react-router-dom';
 import {
     AppBar,
@@ -36,6 +36,7 @@ import { motion, useReducedMotion } from 'framer-motion';
 import { useTheme } from '../hooks/useTheme';
 import { pageTransition } from '../utils/motion';
 import { scrollWindowTo } from '../utils/scroll';
+import { blurActiveElement, restoreFocus } from '../utils/focus';
 import SpeechFailureDialog from '../components/SpeechFailureDialog';
 import { tryPasskeyAdminLogin } from '../utils/authService';
 
@@ -69,6 +70,7 @@ const MainLayout: React.FC = () => {
   const [scrolled, setScrolled] = useState<boolean>(false);
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [hasAdminSession, setHasAdminSession] = useState<boolean>(false);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
 
@@ -117,8 +119,21 @@ const MainLayout: React.FC = () => {
     }
   };
 
+  const setDrawerOpen = (open: boolean): void => {
+    if (open) {
+      // Opening: leave the trigger before Modal hides #root.
+      blurActiveElement();
+      setMobileOpen(true);
+      return;
+    }
+    // Closing: leave the drawer paper before Modal sets aria-hidden (keepMounted
+    // used to leave focus on the hidden paper — that was the Stickers console warning).
+    restoreFocus(menuButtonRef.current);
+    setMobileOpen(false);
+  };
+
   const handleDrawerToggle = (): void => {
-    setMobileOpen(!mobileOpen);
+    setDrawerOpen(!mobileOpen);
   };
 
   const scrollToTop = (): void => {
@@ -130,7 +145,7 @@ const MainLayout: React.FC = () => {
   };
 
   const drawer = (
-    <Box onClick={handleDrawerToggle} sx={{ textAlign: 'left', pt: 1 }}>
+    <Box onClick={() => setDrawerOpen(false)} sx={{ textAlign: 'left', pt: 1 }}>
       <Typography
         variant="h6"
         component="p"
@@ -219,6 +234,7 @@ const MainLayout: React.FC = () => {
         >
           <Toolbar sx={{ minHeight: { xs: 56, md: 64 }, touchAction: 'manipulation' }}>
             <IconButton
+              ref={menuButtonRef}
               color="inherit"
               aria-label="open drawer"
               edge="start"
@@ -305,10 +321,8 @@ const MainLayout: React.FC = () => {
           <Drawer
             variant="temporary"
             open={mobileOpen}
-            onClose={handleDrawerToggle}
-            ModalProps={{
-              keepMounted: true,
-            }}
+            onClose={() => setDrawerOpen(false)}
+            closeAfterTransition={false}
             sx={{
               display: { xs: 'block', md: 'none' },
               '& .MuiDrawer-paper': {
