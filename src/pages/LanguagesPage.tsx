@@ -768,8 +768,7 @@ const LanguagesPage: React.FC = () => {
               <Stack
                 direction="row"
                 spacing={0.25}
-                alignItems="center"
-                sx={{ pr: 1.25, pl: 0.25, flexShrink: 0 }}
+                sx={{ pr: 1.25, pl: 0.25, flexShrink: 0, alignItems: 'center' }}
               >
                 {canWrite ? (
                   <IconButton

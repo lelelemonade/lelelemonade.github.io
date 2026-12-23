@@ -163,7 +163,11 @@ const MainLayout: React.FC = () => {
                     <Box sx={{ mr: 1.5, display: 'flex', opacity: 0.7 }}>{item.icon}</Box>
                     <ListItemText
                       primary={item.name}
-                      primaryTypographyProps={{ fontWeight: location.pathname === item.path ? 600 : 500 }}
+                      slotProps={{
+                        primary: {
+                          sx: { fontWeight: location.pathname === item.path ? 600 : 500 },
+                        },
+                      }}
                     />
                 </ListItemButton>
             </ListItem>

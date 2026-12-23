@@ -440,7 +440,7 @@ const LanguageWordPage: React.FC = () => {
         ) : (
           <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             {enLinks.map((link) => (
-              <Stack key={`${link.direction}-${link.id}`} direction="row" spacing={0} alignItems="center">
+              <Stack key={`${link.direction}-${link.id}`} direction="row" spacing={0} sx={{ alignItems: 'center' }}>
                 <Chip
                   component={RouterLink}
                   to={`/languages/${link.id}`}
@@ -478,7 +478,7 @@ const LanguageWordPage: React.FC = () => {
         ) : (
           <Stack direction="row" spacing={1} useFlexGap sx={{ mb: 1.5, flexWrap: 'wrap', alignItems: 'center' }}>
             {jaLinks.map((link) => (
-              <Stack key={`${link.direction}-${link.id}`} direction="row" spacing={0} alignItems="center">
+              <Stack key={`${link.direction}-${link.id}`} direction="row" spacing={0} sx={{ alignItems: 'center' }}>
                 <Chip
                   component={RouterLink}
                   to={`/languages/${link.id}`}
@@ -580,7 +580,7 @@ const LanguageWordPage: React.FC = () => {
                           {[langLabel, sense.partOfSpeech].filter(Boolean).join(' · ')}
                         </Typography>
                       ) : null}
-                      <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                      <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start' }}>
                         <WikiHtml
                           html={sense.definitionHtml}
                           component="p"
@@ -635,7 +635,7 @@ const LanguageWordPage: React.FC = () => {
                           <Typography variant="caption" color="text.secondary">
                             {langLabel}
                           </Typography>
-                          <Stack direction="row" spacing={0.5} alignItems="flex-start">
+                          <Stack direction="row" spacing={0.5} sx={{ alignItems: 'flex-start' }}>
                           <WikiHtml
                             html={ex.text}
                             component="span"
