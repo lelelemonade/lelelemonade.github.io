@@ -1,3 +1,101 @@
+/* Tailwind theme + utilities only — Mui CssBaseline owns the document reset. */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+/* App theme toggle sets data-theme on <html> (see useTheme). */
+@custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
+@custom-variant motion-safe {
+  @media (prefers-reduced-motion: no-preference) {
+    @slot;
+  }
+}
+@custom-variant hover-fine {
+  @media (hover: hover) and (pointer: fine) {
+    @slot;
+  }
+}
+
+/* Semantic tokens mirrored from useTheme palette / MuiCard. */
+:root {
+  --app-bg: #f5f5f7;
+  --app-paper: #ffffff;
+  --app-text: #1d1d1f;
+  --app-muted: #6e6e73;
+  --app-divider: rgba(0, 0, 0, 0.08);
+  --app-card-border: rgba(0, 0, 0, 0.06);
+  --app-hover: rgba(0, 0, 0, 0.04);
+  --app-selected: rgba(0, 113, 227, 0.1);
+  --app-primary: #0071e3;
+  --app-sticker-well: rgba(0, 0, 0, 0.015);
+  --app-shadow-card: 0 2px 16px rgba(0, 0, 0, 0.04);
+  --app-shadow-card-hover: 0 8px 28px rgba(0, 0, 0, 0.08);
+  --app-scrollbar: #c7c7cc;
+}
+
+[data-theme='dark'] {
+  --app-bg: #000000;
+  --app-paper: #1c1c1e;
+  --app-text: #f5f5f7;
+  --app-muted: #a1a1a6;
+  --app-divider: rgba(255, 255, 255, 0.08);
+  --app-card-border: rgba(255, 255, 255, 0.08);
+  --app-hover: rgba(255, 255, 255, 0.06);
+  --app-selected: rgba(10, 132, 255, 0.16);
+  --app-primary: #0a84ff;
+  --app-sticker-well: rgba(255, 255, 255, 0.03);
+  --app-shadow-card: 0 2px 16px rgba(0, 0, 0, 0.35);
+  --app-shadow-card-hover: 0 8px 28px rgba(0, 0, 0, 0.45);
+  --app-scrollbar: #636366;
+}
+
+@theme {
+  --color-app-bg: var(--app-bg);
+  --color-app-paper: var(--app-paper);
+  --color-app-text: var(--app-text);
+  --color-app-muted: var(--app-muted);
+  --color-app-divider: var(--app-divider);
+  --color-app-card-border: var(--app-card-border);
+  --color-app-hover: var(--app-hover);
+  --color-app-selected: var(--app-selected);
+  --color-app-primary: var(--app-primary);
+  --color-app-sticker-well: var(--app-sticker-well);
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
+    "Segoe UI", system-ui, Helvetica, Arial, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, "Fira Code", "Courier New", Courier, monospace;
+  --radius-app: 14px;
+  --radius-card: 18px;
+  --shadow-app-card: var(--app-shadow-card);
+  --shadow-app-card-hover: var(--app-shadow-card-hover);
+  --ease-out-ui: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@layer components {
+  /* Surface previously provided by MuiCard theme overrides. */
+  .app-card {
+    border-radius: var(--radius-card);
+    border: 1px solid var(--app-card-border);
+    background-color: var(--app-paper);
+    background-image: none;
+    box-shadow: var(--app-shadow-card);
+    transition:
+      transform 200ms var(--ease-out-ui),
+      box-shadow 200ms ease;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    .app-card:hover {
+      box-shadow: var(--app-shadow-card-hover);
+    }
+  }
+
+  .app-card-frosted {
+    background-color: color-mix(in srgb, var(--app-paper) 72%, transparent);
+    backdrop-filter: blur(20px) saturate(180%);
+    -webkit-backdrop-filter: blur(20px) saturate(180%);
+  }
+}
+
 :root {
   /* Mirror env() once — readable from JS and shared by chrome/FABs (apple-web-app). */
   --safe-area-inset-top: env(safe-area-inset-top, 0px);
@@ -7,8 +105,7 @@
   --app-header-base: 3.5rem;
   --app-header-height: calc(var(--app-header-base) + var(--safe-area-inset-top));
 
-  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display",
-    "Segoe UI", system-ui, Helvetica, Arial, sans-serif;
+  font-family: var(--font-sans);
   line-height: 1.5;
   font-weight: 400;
   font-optical-sizing: auto;
@@ -81,7 +178,7 @@ pre {
 }
 
 code {
-  font-family: "SF Mono", ui-monospace, "Fira Code", "Courier New", Courier, monospace;
+  font-family: var(--font-mono);
   font-size: 0.9em;
   padding: 2px 4px;
   border-radius: 4px;
@@ -121,6 +218,7 @@ code {
 
 ::-webkit-scrollbar-thumb {
   border-radius: 4px;
+  background-color: var(--app-scrollbar);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -139,7 +237,8 @@ code {
 }
 
 @media (prefers-reduced-transparency: reduce) {
-  [data-frosted] {
+  [data-frosted],
+  .app-card-frosted {
     backdrop-filter: none !important;
     -webkit-backdrop-filter: none !important;
   }

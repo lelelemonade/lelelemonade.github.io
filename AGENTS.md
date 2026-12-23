@@ -56,7 +56,7 @@ All mount the same **`App`** and router tree; only bootstrap and SW behavior dif
 | `src/components/*.tsx` | Reusable UI (e.g. `MarkdownRenderer`, `StickerCard`, `UploadDialog`) |
 | `src/hooks/useTheme.ts` | Theme / light–dark behavior |
 | `src/context/AnalyticsContext.tsx` | Analytics wiring |
-| `src/index.css`, `src/App.css` | Global / app styles |
+| `src/index.css` | Global styles + Tailwind v4 theme tokens |
 | `src/utils/markdownLoader.ts` | Blog/news: `import.meta.glob` over markdown, YAML frontmatter |
 | `src/utils/s3Service.ts` | R2 list/upload for stickers (temporary creds from Cloudflare Worker) |
 | `src/utils/stickerLoader.ts` | Sticker loading helpers |
