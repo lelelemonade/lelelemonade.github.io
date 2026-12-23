@@ -119,14 +119,18 @@ const MainLayout: React.FC = () => {
 
   const handleDrawerToggle = (): void => {
     setMobileOpen((prev) => {
-      const next = !prev;
-      // Opening: blur the hamburger so focus is not trapped under #root[aria-hidden]
-      // (Chrome blocks that). Closing: closeAfterTransition={false} clears aria-hidden
-      // before focus returns to the opener.
-      if (next) {
-        menuButtonRef.current?.blur();
+      if (prev) {
+        // Closing: blur anything inside the drawer first. With keepMounted, MUI sets
+        // aria-hidden on the modal root while Drawer-paper can still hold focus.
+        const active = document.activeElement;
+        if (active instanceof HTMLElement && active.closest('.MuiDrawer-root')) {
+          active.blur();
+        }
+        return false;
       }
-      return next;
+      // Opening: blur the hamburger so it is not focused under #root[aria-hidden].
+      menuButtonRef.current?.blur();
+      return true;
     });
   };
 
@@ -317,9 +321,8 @@ const MainLayout: React.FC = () => {
             open={mobileOpen}
             onClose={handleDrawerToggle}
             closeAfterTransition={false}
-            ModalProps={{
-              keepMounted: true,
-            }}
+            // Do not keepMounted: a closed modal stays aria-hidden while Drawer-paper
+            // can retain focus, which Chrome flags. Remount on open is fine for nav.
             sx={{
               display: { xs: 'block', md: 'none' },
               '& .MuiDrawer-paper': {
