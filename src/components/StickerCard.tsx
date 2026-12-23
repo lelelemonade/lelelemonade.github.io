@@ -19,14 +19,15 @@ const StickerCard: React.FC<StickerCardProps> = ({ sticker, delay = 0 }) => {
       transition={{ ...appleSpring.default, delay: delay * 0.05 }}
       whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.98 }}
+      className="h-full w-full"
       style={{ contentVisibility: 'auto', containIntrinsicSize: '0 220px' }}
     >
-      <article className="app-card flex h-full flex-col overflow-hidden">
+      <article className="app-card h-full">
         <img
           src={sticker.url}
           alt={sticker.name}
           loading="lazy"
-          className="aspect-square bg-app-sticker-well object-contain p-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out-ui hover-fine:motion-safe:hover:scale-[1.03]"
+          className="aspect-square w-full bg-app-sticker-well object-contain p-4 motion-safe:transition-transform motion-safe:duration-200 motion-safe:ease-out-ui hover-fine:motion-safe:hover:scale-[1.03]"
         />
       </article>
     </motion.div>

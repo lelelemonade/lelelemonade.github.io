@@ -1,4 +1,9 @@
-/* Tailwind theme + utilities only — Mui CssBaseline owns the document reset. */
+/*
+ * Tailwind theme + utilities only — MUI CssBaseline owns most document reset.
+ * Keep our own resets in @layer base so utility classes (p-*, m-*, gap-*) can
+ * override them. Unlayered * { padding:0 } beats @layer utilities and was
+ * wiping card/dialog spacing after the migration.
+ */
 @layer theme, base, components, utilities;
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities);
@@ -73,6 +78,10 @@
 @layer components {
   /* Surface previously provided by MuiCard theme overrides. */
   .app-card {
+    display: flex;
+    width: 100%;
+    flex-direction: column;
+    overflow: hidden;
     border-radius: var(--radius-card);
     border: 1px solid var(--app-card-border);
     background-color: var(--app-paper);
@@ -96,150 +105,158 @@
   }
 }
 
-:root {
-  /* Mirror env() once — readable from JS and shared by chrome/FABs (apple-web-app). */
-  --safe-area-inset-top: env(safe-area-inset-top, 0px);
-  --safe-area-inset-right: env(safe-area-inset-right, 0px);
-  --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
-  --safe-area-inset-left: env(safe-area-inset-left, 0px);
-  --app-header-base: 3.5rem;
-  --app-header-height: calc(var(--app-header-base) + var(--safe-area-inset-top));
+@layer base {
+  :root {
+    /* Mirror env() once — readable from JS and shared by chrome/FABs (apple-web-app). */
+    --safe-area-inset-top: env(safe-area-inset-top, 0px);
+    --safe-area-inset-right: env(safe-area-inset-right, 0px);
+    --safe-area-inset-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-area-inset-left: env(safe-area-inset-left, 0px);
+    --app-header-base: 3.5rem;
+    --app-header-height: calc(var(--app-header-base) + var(--safe-area-inset-top));
 
-  font-family: var(--font-sans);
-  line-height: 1.5;
-  font-weight: 400;
-  font-optical-sizing: auto;
+    font-family: var(--font-sans);
+    line-height: 1.5;
+    font-weight: 400;
+    font-optical-sizing: auto;
 
-  font-synthesis: none;
-  text-rendering: optimizeLegibility;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-  text-size-adjust: 100%;
-  -webkit-text-size-adjust: 100%;
+    font-synthesis: none;
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-size-adjust: 100%;
+    -webkit-text-size-adjust: 100%;
 
-  scroll-padding-top: var(--app-header-height);
-}
-
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
-}
-
-html {
-  height: 100%;
-  /* Instant by default — smooth fights back-navigation scroll restore on iOS. */
-  scroll-behavior: auto;
-}
-
-html,
-body {
-  overscroll-behavior-y: none;
-  /* Do not set overflow-x here — hidden/clip on html+body locks vertical
-     scrolling on iOS Safari. Clamp sideways overflow on layout wrappers. */
-}
-
-body {
-  min-height: 100%;
-  min-height: 100dvh;
-  min-height: -webkit-fill-available;
-  isolation: isolate;
-}
-
-#root,
-#stickers-root,
-#languages-root {
-  min-height: 100%;
-  min-height: 100dvh;
-  min-height: -webkit-fill-available;
-}
-
-a {
-  text-decoration: none;
-}
-
-/* Suppress grey flash only where press feedback exists (buttons/chrome). */
-button,
-[role="button"],
-a.MuiButtonBase-root,
-.MuiIconButton-root,
-.MuiFab-root,
-.MuiChip-root {
-  -webkit-tap-highlight-color: transparent;
-  touch-action: manipulation;
-}
-
-/* Code block styling */
-pre {
-  border-radius: 12px;
-  padding: 16px;
-  overflow-x: auto;
-  margin: 16px 0;
-}
-
-code {
-  font-family: var(--font-mono);
-  font-size: 0.9em;
-  padding: 2px 4px;
-  border-radius: 4px;
-}
-
-/* Markdown table styling */
-.markdown-body table {
-  border-collapse: collapse;
-  width: 100%;
-  margin: 16px 0;
-}
-
-.markdown-body th,
-.markdown-body td {
-  padding: 8px 12px;
-}
-
-/* Responsive adjustments */
-@media (max-width: 600px) {
-  h1 {
-    font-size: 2rem;
-  }
-  h2 {
-    font-size: 1.75rem;
-  }
-}
-
-/* Scrollbar styling */
-::-webkit-scrollbar {
-  width: 8px;
-  height: 8px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  border-radius: 4px;
-  background-color: var(--app-scrollbar);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+    scroll-padding-top: var(--app-header-height);
   }
 
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
+    box-sizing: border-box;
   }
-}
 
-@media (prefers-reduced-transparency: reduce) {
-  [data-frosted],
-  .app-card-frosted {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+  * {
+    margin: 0;
+    padding: 0;
+  }
+
+  html {
+    height: 100%;
+    /* Instant by default — smooth fights back-navigation scroll restore on iOS. */
+    scroll-behavior: auto;
+  }
+
+  html,
+  body {
+    overscroll-behavior-y: none;
+    /* Do not set overflow-x here — hidden/clip on html+body locks vertical
+       scrolling on iOS Safari. Clamp sideways overflow on layout wrappers. */
+  }
+
+  body {
+    min-height: 100%;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+    isolation: isolate;
+  }
+
+  #root,
+  #stickers-root,
+  #languages-root {
+    min-height: 100%;
+    min-height: 100dvh;
+    min-height: -webkit-fill-available;
+  }
+
+  a {
+    text-decoration: none;
+    color: inherit;
+  }
+
+  /* Suppress grey flash only where press feedback exists (buttons/chrome). */
+  button,
+  [role="button"],
+  a.MuiButtonBase-root,
+  .MuiIconButton-root,
+  .MuiFab-root,
+  .MuiChip-root {
+    -webkit-tap-highlight-color: transparent;
+    touch-action: manipulation;
+  }
+
+  /* Code block styling */
+  pre {
+    border-radius: 12px;
+    padding: 16px;
+    overflow-x: auto;
+    margin: 16px 0;
+  }
+
+  code {
+    font-family: var(--font-mono);
+    font-size: 0.9em;
+    padding: 2px 4px;
+    border-radius: 4px;
+  }
+
+  /* Markdown table styling */
+  .markdown-body table {
+    border-collapse: collapse;
+    width: 100%;
+    margin: 16px 0;
+  }
+
+  .markdown-body th,
+  .markdown-body td {
+    padding: 8px 12px;
+  }
+
+  /* Responsive adjustments */
+  @media (max-width: 600px) {
+    h1 {
+      font-size: 2rem;
+    }
+    h2 {
+      font-size: 1.75rem;
+    }
+  }
+
+  /* Scrollbar styling */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background-color: var(--app-scrollbar);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    [data-frosted],
+    .app-card-frosted {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
   }
 }

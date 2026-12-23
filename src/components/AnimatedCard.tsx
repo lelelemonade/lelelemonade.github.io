@@ -37,11 +37,11 @@ const AnimatedCard: React.FC<AnimatedCardProps> = ({
       transition={{ ...appleSpring.default, delay: delay * 0.06 }}
       whileHover={prefersReducedMotion ? undefined : { y: -4 }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-      className="h-full"
+      className="h-full w-full"
     >
       <Link
         to={link}
-        className="app-card flex h-full flex-col overflow-hidden text-app-text no-underline"
+        className="app-card h-full text-app-text"
       >
         {image ? (
           <img

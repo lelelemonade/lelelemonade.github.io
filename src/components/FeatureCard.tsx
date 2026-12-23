@@ -20,7 +20,7 @@ const FeatureCard: React.FC<FeatureCardProps> = ({ icon, title, description, del
       whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
     >
-      <article className="app-card flex h-full flex-col overflow-hidden p-6">
+      <article className="app-card h-full p-6">
         <div className="mb-3 flex items-center">
           <div className="mr-3 flex items-center justify-center text-app-primary">
             {icon}
