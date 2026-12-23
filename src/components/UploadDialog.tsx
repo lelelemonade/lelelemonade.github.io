@@ -5,7 +5,6 @@ import {
   DialogContent,
   DialogActions,
   Button,
-  Box,
   Typography,
   LinearProgress,
   Alert,
@@ -14,7 +13,7 @@ import {
 } from '@mui/material';
 import { CloudUpload, Close, Delete } from '@mui/icons-material';
 import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
-import { appleSpring, cssEase, motionDuration } from '../utils/motion';
+import { appleSpring, motionDuration } from '../utils/motion';
 
 interface UploadDialogProps {
   open: boolean;
@@ -97,40 +96,33 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
 
   return (
     <Dialog open={open} onClose={handleClose} maxWidth="sm" fullWidth>
-      <DialogTitle>
+      <DialogTitle className="relative pr-12">
         Upload Stickers
         <IconButton
           onClick={handleClose}
           disabled={uploading}
-          sx={{ position: 'absolute', right: 8, top: 8 }}
+          className="!absolute !right-2 !top-2"
         >
           <Close />
         </IconButton>
       </DialogTitle>
       
       <DialogContent>
-        <Box
+        <div
+          role="button"
+          tabIndex={0}
           onDrop={handleDrop}
           onDragOver={handleDragOver}
-          sx={{
-            border: '2px dashed',
-            borderColor: 'primary.main',
-            borderRadius: 2,
-            p: 4,
-            textAlign: 'center',
-            cursor: 'pointer',
-            transition: prefersReducedMotion
-              ? 'none'
-              : `background-color ${motionDuration.uiMs}ms ${cssEase.hover}, border-color ${motionDuration.uiMs}ms ${cssEase.hover}`,
-            '@media (hover: hover) and (pointer: fine)': {
-              '&:hover': {
-                backgroundColor: 'action.hover',
-              },
-            },
-          }}
           onClick={() => fileInputRef.current?.click()}
+          onKeyDown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault();
+              fileInputRef.current?.click();
+            }
+          }}
+          className="cursor-pointer rounded-lg border-2 border-dashed border-app-primary p-8 text-center transition-[background-color,border-color] duration-200 ease hover-fine:hover:bg-app-hover"
         >
-          <CloudUpload sx={{ fontSize: 48, color: 'primary.main', mb: 2 }} />
+          <CloudUpload className="mb-4 !text-5xl text-app-primary" />
           <Typography variant="h6" gutterBottom>
             Drop files here or click to browse
           </Typography>
@@ -144,28 +136,28 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
             multiple
             accept="image/jpeg,image/jpg,image/png,image/gif,image/webp"
             onChange={handleFileSelect}
-            style={{ display: 'none' }}
+            className="hidden"
           />
-        </Box>
+        </div>
 
-        {error && (
-          <Alert severity="warning" sx={{ mt: 2 }}>
+        {error ? (
+          <Alert severity="warning" className="mt-4">
             {error}
           </Alert>
-        )}
+        ) : null}
 
         <AnimatePresence initial={false}>
-          {selectedFiles.length > 0 && (
+          {selectedFiles.length > 0 ? (
             <motion.div
               initial={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
               animate={{ opacity: 1, y: 0 }}
               exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -4 }}
               transition={prefersReducedMotion ? { duration: motionDuration.micro } : appleSpring.snappy}
             >
-              <Typography variant="subtitle1" sx={{ mt: 3, mb: 1 }}>
+              <Typography variant="subtitle1" className="mt-6 mb-2">
                 Selected Files ({selectedFiles.length})
               </Typography>
-              <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+              <div className="flex flex-wrap gap-2">
                 {selectedFiles.map((file, index) => (
                   <Chip
                     key={index}
@@ -173,22 +165,22 @@ const UploadDialog: React.FC<UploadDialogProps> = ({ open, onClose, onUpload }) 
                     onDelete={() => removeFile(index)}
                     deleteIcon={<Delete />}
                     variant="outlined"
-                    sx={{ maxWidth: 200 }}
+                    className="max-w-[200px]"
                   />
                 ))}
-              </Box>
+              </div>
             </motion.div>
-          )}
+          ) : null}
         </AnimatePresence>
 
-        {uploading && (
-          <Box sx={{ mt: 2 }}>
+        {uploading ? (
+          <div className="mt-4">
             <Typography variant="body2" gutterBottom>
               Uploading files...
             </Typography>
             <LinearProgress />
-          </Box>
-        )}
+          </div>
+        ) : null}
       </DialogContent>
 
       <DialogActions>

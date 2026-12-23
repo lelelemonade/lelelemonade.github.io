@@ -13,7 +13,6 @@ import {
   Alert,
   CircularProgress,
   LinearProgress,
-  Box,
 } from '@mui/material';
 import { importCsv } from '../utils/languagesApi';
 
@@ -127,7 +126,7 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
   return (
     <Dialog open={open} onClose={loading ? undefined : onClose} fullWidth maxWidth="sm">
       <DialogTitle>Import German CSV</DialogTitle>
-      <DialogContent sx={{ display: 'flex', flexDirection: 'column', gap: 2, pt: 1 }}>
+      <DialogContent className="flex flex-col gap-4 pt-2">
         <Typography variant="body2" color="text.secondary">
           Export Verbs / Nouns / Adjectives / Adverbs from your sheet as CSV. Large files are split
           into batches of {BATCH_SIZE}. Re-importing the same lemma overwrites metadata, glosses,
@@ -166,12 +165,16 @@ const LanguageImportDialog: React.FC<LanguageImportDialogProps> = ({
           </Typography>
         ) : null}
         {loading ? (
-          <Box>
-            <Typography variant="body2" sx={{ mb: 0.75 }}>
+          <div>
+            <Typography variant="body2" className="mb-1.5">
               Batch {progress.done} / {progress.total} ({pct}%)
             </Typography>
-            <LinearProgress variant="determinate" value={pct} sx={{ height: 8, borderRadius: 4 }} />
-          </Box>
+            <LinearProgress
+              variant="determinate"
+              value={pct}
+              className="h-2 rounded"
+            />
+          </div>
         ) : null}
         {error ? <Alert severity="error">{error}</Alert> : null}
         {result ? <Alert severity="success">{result}</Alert> : null}

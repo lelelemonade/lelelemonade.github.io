@@ -1,15 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import {
-  Box,
   Button,
-  Card,
-  CardContent,
   Chip,
   Collapse,
-  Divider,
   IconButton,
   Tooltip,
-  Typography,
 } from '@mui/material';
 import {
   ExpandMore as ExpandMoreIcon,
@@ -50,38 +45,27 @@ const LogoTile: React.FC<{
   logoUrl?: string;
   size?: number;
 }> = ({ name, logoUrl, size = 56 }) => (
-  <Box
-    sx={{
-      width: size,
-      height: size,
-      flexShrink: 0,
-      borderRadius: size > 40 ? 2 : 1.5,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      overflow: 'hidden',
-      border: 1,
-      borderColor: 'divider',
-      backgroundColor: 'action.hover',
-    }}
+  <div
+    className={`flex shrink-0 items-center justify-center overflow-hidden border border-app-divider bg-app-hover ${
+      size > 40 ? 'rounded-lg' : 'rounded-md'
+    }`}
+    style={{ width: size, height: size }}
   >
     {logoUrl ? (
-      <Box
-        component="img"
+      <img
         src={logoUrl}
         alt={`${name} logo`}
         loading="lazy"
-        sx={{ width: '100%', height: '100%', objectFit: 'contain', p: 0.5 }}
+        className="h-full w-full object-contain p-0.5"
       />
     ) : (
-      <Typography
-        variant={size > 40 ? 'h5' : 'body1'}
-        sx={{ fontWeight: 700, color: 'primary.main' }}
+      <span
+        className={`font-bold text-app-primary ${size > 40 ? 'text-xl' : 'text-base'}`}
       >
         {name.charAt(0)}
-      </Typography>
+      </span>
     )}
-  </Box>
+  </div>
 );
 
 const MetaChips: React.FC<{
@@ -90,7 +74,7 @@ const MetaChips: React.FC<{
   pricing: PricingId;
   dense?: boolean;
 }> = ({ category, platforms, pricing, dense }) => (
-  <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 0.5 }}>
+  <div className="flex flex-wrap gap-1">
     <Chip
       label={CATEGORIES[category]}
       size="small"
@@ -115,7 +99,7 @@ const MetaChips: React.FC<{
         sx={dense ? { height: 22, '& .MuiChip-label': { px: 0.75, fontSize: '0.7rem' } } : undefined}
       />
     </Tooltip>
-  </Box>
+  </div>
 );
 
 const LinkButtons: React.FC<{
@@ -125,7 +109,7 @@ const LinkButtons: React.FC<{
 }> = ({ upstream, website, size = 'small' }) => {
   const isGitHub = upstream.includes('github.com');
   return (
-    <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1 }}>
+    <div className="flex flex-wrap gap-2">
       <Button
         size={size}
         variant="contained"
@@ -148,7 +132,7 @@ const LinkButtons: React.FC<{
           Website
         </Button>
       ) : null}
-    </Box>
+    </div>
   );
 };
 
@@ -167,41 +151,32 @@ const SubAppRow: React.FC<{
       transition={appleSpring.snappy}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
     >
-      <Box
-        sx={{
-          display: 'flex',
-          gap: 1.5,
-          alignItems: 'flex-start',
-          p: 1.5,
-          borderRadius: 2,
-          backgroundColor: highlighted ? 'action.selected' : 'action.hover',
-          border: 1,
-          borderColor: highlighted ? 'primary.main' : 'transparent',
-          transition: 'background-color 120ms ease-out, border-color 120ms ease-out',
-          '&:active': {
-            transform: 'scale(0.99)',
-          },
-        }}
+      <div
+        className={`flex items-start gap-3 rounded-lg border p-3 transition-[background-color,border-color] duration-[120ms] ease-out active:scale-[0.99] ${
+          highlighted
+            ? 'border-app-primary bg-app-selected'
+            : 'border-transparent bg-app-hover'
+        }`}
       >
         <LogoTile name={app.name} logoUrl={app.logoUrl} size={40} />
-        <Box sx={{ flex: 1, minWidth: 0 }}>
-          <Typography variant="subtitle2" sx={{ fontWeight: 600, letterSpacing: '-0.01em' }}>
+        <div className="min-w-0 flex-1">
+          <h3 className="text-sm font-semibold tracking-[-0.01em] text-app-text">
             {app.name}
-          </Typography>
-          <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mb: 1 }}>
+          </h3>
+          <p className="mb-2 block text-xs leading-[1.35] tracking-[0.01em] text-app-muted">
             {app.tagline}
-          </Typography>
-          <Box sx={{ mb: 1 }}>
+          </p>
+          <div className="mb-2">
             <MetaChips
               category={app.category}
               platforms={app.platforms}
               pricing={app.pricing}
               dense
             />
-          </Box>
+          </div>
           <LinkButtons upstream={app.upstream} website={app.website} />
-        </Box>
-      </Box>
+        </div>
+      </div>
     </motion.div>
   );
 };
@@ -229,38 +204,20 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
       transition={{ ...appleSpring.default, delay: delay * 0.05 }}
       whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-      style={{ height: '100%' }}
+      className="h-full"
     >
-      <Card
-        sx={{
-          height: '100%',
-          display: 'flex',
-          flexDirection: 'column',
-          overflow: 'hidden',
-          ...(isSuite
-            ? {
-                background: (theme) =>
-                  theme.palette.mode === 'dark'
-                    ? 'rgba(28, 28, 30, 0.72)'
-                    : 'rgba(255, 255, 255, 0.72)',
-                backdropFilter: 'blur(20px) saturate(180%)',
-                WebkitBackdropFilter: 'blur(20px) saturate(180%)',
-              }
-            : null),
-        }}
+      <article
+        className={`app-card flex h-full flex-col overflow-hidden ${isSuite ? 'app-card-frosted' : ''}`}
+        data-frosted={isSuite ? '' : undefined}
       >
-        <CardContent sx={{ flexGrow: 1, display: 'flex', flexDirection: 'column', p: 3 }}>
-          <Box sx={{ display: 'flex', alignItems: 'center', gap: 2, mb: 2 }}>
+        <div className="flex flex-1 flex-col p-6">
+          <div className="mb-4 flex items-center gap-4">
             <LogoTile name={software.name} logoUrl={software.logoUrl} />
-            <Box sx={{ minWidth: 0, flex: 1 }}>
-              <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
-                <Typography
-                  variant="h6"
-                  component="h2"
-                  sx={{ fontWeight: 600, letterSpacing: '-0.015em' }}
-                >
+            <div className="min-w-0 flex-1">
+              <div className="flex items-center gap-2">
+                <h2 className="text-[1.0625rem] font-semibold leading-[1.35] tracking-[-0.015em] text-app-text">
                   {software.name}
-                </Typography>
+                </h2>
                 {isSuite ? (
                   <Chip
                     label={`${software.apps!.length} apps`}
@@ -269,39 +226,39 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
                     sx={{ height: 22 }}
                   />
                 ) : null}
-              </Box>
-              <Typography variant="body2" color="text.secondary">
+              </div>
+              <p className="text-[0.9375rem] leading-[1.47] tracking-[-0.008em] text-app-muted">
                 {software.tagline}
-              </Typography>
-            </Box>
+              </p>
+            </div>
             {isSuite ? (
               <IconButton
                 aria-label={expanded ? 'Collapse apps' : 'Expand apps'}
                 aria-expanded={expanded}
                 onClick={() => setExpanded((prev) => !prev)}
-                sx={{
-                  transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                  transition: prefersReducedMotion
-                    ? 'none'
-                    : 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)',
-                }}
+                className={
+                  prefersReducedMotion
+                    ? undefined
+                    : 'transition-transform duration-200 ease-out-ui'
+                }
+                style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
               >
                 <ExpandMoreIcon />
               </IconButton>
             ) : null}
-          </Box>
+          </div>
 
-          <Box sx={{ mb: 2 }}>
+          <div className="mb-4">
             <MetaChips
               category={software.category}
               platforms={software.platforms}
               pricing={software.pricing}
             />
-          </Box>
+          </div>
 
-          <Divider sx={{ mb: 2 }} />
+          <hr className="mb-4 border-0 border-t border-app-divider" />
 
-          <Box sx={{ mt: 'auto', display: 'flex', flexWrap: 'wrap', gap: 1, mb: isSuite ? 0 : 0 }}>
+          <div className="mt-auto flex flex-wrap gap-2">
             <LinkButtons upstream={software.upstream} website={software.website} />
             {isSuite ? (
               <Button
@@ -310,30 +267,26 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
                 onClick={() => setExpanded((prev) => !prev)}
                 endIcon={
                   <ExpandMoreIcon
-                    sx={{
-                      transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)',
-                      transition: prefersReducedMotion
-                        ? 'none'
-                        : 'transform 200ms cubic-bezier(0.23, 1, 0.32, 1)',
-                    }}
+                    className={
+                      prefersReducedMotion
+                        ? undefined
+                        : 'transition-transform duration-200 ease-out-ui'
+                    }
+                    style={{ transform: expanded ? 'rotate(180deg)' : 'rotate(0deg)' }}
                   />
                 }
               >
                 {expanded ? 'Hide apps' : 'Show apps'}
               </Button>
             ) : null}
-          </Box>
+          </div>
 
           {isSuite ? (
             <Collapse in={expanded} timeout={prefersReducedMotion ? 0 : 220} unmountOnExit>
-              <Box sx={{ mt: 2, display: 'flex', flexDirection: 'column', gap: 1 }}>
-                <Typography
-                  variant="overline"
-                  color="text.secondary"
-                  sx={{ letterSpacing: '0.06em' }}
-                >
+              <div className="mt-4 flex flex-col gap-2">
+                <p className="text-[0.75rem] font-medium uppercase tracking-[0.06em] text-app-muted">
                   Apps in this suite
-                </Typography>
+                </p>
                 <AnimatePresence initial={false}>
                   {software.apps!.map((app) => (
                     <SubAppRow
@@ -343,11 +296,11 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
                     />
                   ))}
                 </AnimatePresence>
-              </Box>
+              </div>
             </Collapse>
           ) : null}
-        </CardContent>
-      </Card>
+        </div>
+      </article>
     </motion.div>
   );
 };
