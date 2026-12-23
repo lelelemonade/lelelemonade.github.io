@@ -49,14 +49,16 @@ const LogoTile: React.FC<{
     className={`flex shrink-0 items-center justify-center overflow-hidden border border-app-divider bg-app-hover ${
       size > 40 ? 'rounded-lg' : 'rounded-md'
     }`}
-    style={{ width: size, height: size }}
+    style={{ width: size, height: size, minWidth: size, minHeight: size }}
   >
     {logoUrl ? (
       <img
         src={logoUrl}
         alt={`${name} logo`}
         loading="lazy"
-        className="h-full w-full object-contain p-0.5"
+        width={size}
+        height={size}
+        className="max-h-full max-w-full object-contain p-0.5"
       />
     ) : (
       <span
@@ -204,10 +206,10 @@ const SoftwareCard: React.FC<SoftwareCardProps> = ({
       transition={{ ...appleSpring.default, delay: delay * 0.05 }}
       whileHover={prefersReducedMotion ? undefined : { y: -3, transition: appleSpring.snappy }}
       whileTap={prefersReducedMotion ? undefined : { scale: 0.985 }}
-      className="h-full"
+      className="h-full w-full"
     >
       <article
-        className={`app-card flex h-full flex-col overflow-hidden ${isSuite ? 'app-card-frosted' : ''}`}
+        className={`app-card h-full ${isSuite ? 'app-card-frosted' : ''}`}
         data-frosted={isSuite ? '' : undefined}
       >
         <div className="flex flex-1 flex-col p-6">
