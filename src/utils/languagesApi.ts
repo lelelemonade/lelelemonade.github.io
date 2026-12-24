@@ -575,16 +575,44 @@ export interface ExplainResult {
   timings?: { llm_ms: number; azure_ms: number };
 }
 
+export interface ExplainModelInfo {
+  id: string;
+  name: string;
+  description?: string | null;
+  input_price_per_m?: number | null;
+  output_price_per_m?: number | null;
+}
+
+export interface ExplainModelsResponse {
+  default: string;
+  source: string;
+  models: ExplainModelInfo[];
+}
+
+/** Workers AI Text Generation catalog for the vocab coach picker (admin only). */
+export async function fetchExplainModels(
+  signal?: AbortSignal,
+): Promise<ExplainModelsResponse> {
+  const response = await fetch(`${API_BASE}/languages/explain/models`, {
+    method: 'GET',
+    headers: requireAuthHeaders(),
+    signal,
+  });
+  return parseJson(response);
+}
+
 /** Workers AI vocabulary coach (admin only). */
 export async function explainWord(
   message: string,
-  signal?: AbortSignal,
+  options?: { model?: string; signal?: AbortSignal },
 ): Promise<ExplainResult> {
+  const body: { message: string; model?: string } = { message };
+  if (options?.model?.trim()) body.model = options.model.trim();
   const response = await fetch(`${API_BASE}/languages/explain`, {
     method: 'POST',
     headers: requireAuthHeaders(),
-    body: JSON.stringify({ message }),
-    signal,
+    body: JSON.stringify(body),
+    signal: options?.signal,
   });
   return parseJson(response);
 }
