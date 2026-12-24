@@ -43,7 +43,7 @@ const SUBSCRIPTION_HINTS = [
   /\bmembership|mitgliedschaft|abo\b|subscription/i,
 ];
 
-/** Categories are assigned by Workers AI backfill; imports start as Other. */
+/** Categories are assigned by Gemini backfill; imports start as Other. */
 export function categorizeTransaction(_text: string): FinanceCategory {
   return 'Other';
 }
@@ -148,7 +148,7 @@ export function detectSubscriptions<
   });
 }
 
-/** Suggest subscription-only backfill patches (categories come from Workers AI). */
+/** Suggest subscription-only backfill patches (categories come from Gemini). */
 export function suggestSubscriptionBackfill(
   transactions: Array<{
     id: string;

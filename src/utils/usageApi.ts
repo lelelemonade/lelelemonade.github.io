@@ -15,9 +15,32 @@ export interface UsageMeter {
   note?: string | null;
 }
 
+export interface GeminiDimMeter {
+  used: number | null;
+  limit: number;
+  unit: string;
+  period: string;
+  period_key: string;
+}
+
+export interface GeminiModelUsage {
+  id: string;
+  name: string;
+  rpm: GeminiDimMeter;
+  tpm: GeminiDimMeter;
+  rpd: GeminiDimMeter;
+}
+
+export interface GeminiUsageBlock {
+  default_model: string;
+  note: string;
+  models: GeminiModelUsage[];
+}
+
 export interface UsageSnapshot {
   as_of: string;
   meters: UsageMeter[];
+  gemini?: GeminiUsageBlock;
 }
 
 export async function fetchUsageSnapshot(): Promise<UsageSnapshot> {

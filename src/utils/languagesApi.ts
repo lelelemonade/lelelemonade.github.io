@@ -589,7 +589,7 @@ export interface ExplainModelsResponse {
   models: ExplainModelInfo[];
 }
 
-/** Workers AI Text Generation catalog for the vocab coach picker (admin only). */
+/** Gemini free-tier catalog for the vocab coach picker (admin only). */
 export async function fetchExplainModels(
   signal?: AbortSignal,
 ): Promise<ExplainModelsResponse> {
@@ -601,7 +601,7 @@ export async function fetchExplainModels(
   return parseJson(response);
 }
 
-/** Workers AI vocabulary coach (admin only). */
+/** Gemini vocabulary coach (admin only). */
 export async function explainWord(
   message: string,
   options?: { model?: string; signal?: AbortSignal },

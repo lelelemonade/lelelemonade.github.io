@@ -206,7 +206,7 @@ export async function bulkPatchFinanceTransactions(
   return body.updated;
 }
 
-/** Workers AI backfill: classify Other → known categories (never overwrites non-Other). */
+/** Gemini backfill: classify Other → known categories (never overwrites non-Other). */
 export async function classifyFinanceTransactions(limit = 300): Promise<{
   updated: number;
   scanned: number;
