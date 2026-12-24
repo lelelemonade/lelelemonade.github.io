@@ -236,7 +236,6 @@ const LanguageExplainChat: React.FC = () => {
   const [models, setModels] = useState<ExplainModelInfo[]>([]);
   const [modelId, setModelId] = useState(readStoredModel);
   const [modelsLoading, setModelsLoading] = useState(true);
-  const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
 
@@ -300,12 +299,6 @@ const LanguageExplainChat: React.FC = () => {
     } finally {
       if (requestId === requestIdRef.current) {
         setBusy(false);
-        requestAnimationFrame(() => {
-          listRef.current?.scrollTo({
-            top: listRef.current.scrollHeight,
-            behavior: prefersReducedMotion ? 'auto' : 'smooth',
-          });
-        });
       }
     }
   };
@@ -367,7 +360,6 @@ const LanguageExplainChat: React.FC = () => {
       ) : null}
 
       <Box
-        ref={listRef}
         sx={{
           maxHeight: { xs: 360, sm: 420 },
           overflowX: 'hidden',
