@@ -1,6 +1,7 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
+  Autocomplete,
   Box,
   Button,
   Chip,
@@ -17,17 +18,58 @@ import {
   createLink,
   createWord,
   explainWord,
+  ExplainModelInfo,
   ExplainResult,
+  fetchExplainModels,
   fetchWord,
   patchWord,
 } from '../utils/languagesApi';
 import { appleSpring, pressScale } from '../utils/motion';
+
+const MODEL_STORAGE_KEY = 'zhongli_explain_model_v1';
+const DEFAULT_MODEL_ID = '@cf/zai-org/glm-4.7-flash';
 
 interface ChatTurn {
   id: string;
   query: string;
   result?: ExplainResult;
   error?: string;
+}
+
+function formatMs(ms: number): string {
+  if (!Number.isFinite(ms) || ms < 0) return '—';
+  if (ms < 1000) return `${Math.round(ms)}ms`;
+  return `${(ms / 1000).toFixed(ms >= 10_000 ? 0 : 1)}s`;
+}
+
+function shortModelId(id: string): string {
+  const slash = id.lastIndexOf('/');
+  return slash >= 0 ? id.slice(slash + 1) : id;
+}
+
+function readStoredModel(): string {
+  try {
+    const raw = localStorage.getItem(MODEL_STORAGE_KEY)?.trim();
+    if (raw?.startsWith('@cf/')) return raw;
+  } catch {
+    /* ignore */
+  }
+  return DEFAULT_MODEL_ID;
+}
+
+function writeStoredModel(id: string): void {
+  try {
+    localStorage.setItem(MODEL_STORAGE_KEY, id);
+  } catch {
+    /* ignore */
+  }
+}
+
+function modelOptionLabel(m: ExplainModelInfo): string {
+  const priceBits: string[] = [];
+  if (m.input_price_per_m != null) priceBits.push(`in $${m.input_price_per_m}/M`);
+  if (m.output_price_per_m != null) priceBits.push(`out $${m.output_price_per_m}/M`);
+  return priceBits.length ? `${m.name} · ${priceBits.join(' · ')}` : m.name;
 }
 
 function langLabel(lang: string): string {
@@ -191,9 +233,48 @@ const LanguageExplainChat: React.FC = () => {
   const [addingKey, setAddingKey] = useState<string | null>(null);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
   const [banner, setBanner] = useState<string | null>(null);
+  const [models, setModels] = useState<ExplainModelInfo[]>([]);
+  const [modelId, setModelId] = useState(readStoredModel);
+  const [modelsLoading, setModelsLoading] = useState(true);
   const listRef = useRef<HTMLDivElement>(null);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+
+  useEffect(() => {
+    const ac = new AbortController();
+    void (async () => {
+      try {
+        const res = await fetchExplainModels(ac.signal);
+        if (ac.signal.aborted) return;
+        setModels(res.models);
+        setModelId((prev) => {
+          const stillValid = res.models.some((m) => m.id === prev);
+          if (stillValid) return prev;
+          const next = res.default || DEFAULT_MODEL_ID;
+          writeStoredModel(next);
+          return next;
+        });
+      } catch {
+        if (ac.signal.aborted) return;
+        setModels([
+          {
+            id: DEFAULT_MODEL_ID,
+            name: shortModelId(DEFAULT_MODEL_ID),
+          },
+        ]);
+      } finally {
+        if (!ac.signal.aborted) setModelsLoading(false);
+      }
+    })();
+    return () => ac.abort();
+  }, []);
+
+  const selectedModel =
+    models.find((m) => m.id === modelId) ??
+    ({
+      id: modelId,
+      name: shortModelId(modelId),
+    } satisfies ExplainModelInfo);
 
   const send = async (): Promise<void> => {
     const message = input.trim();
@@ -209,7 +290,7 @@ const LanguageExplainChat: React.FC = () => {
     setInput('');
     setTurns([{ id, query: message }]);
     try {
-      const result = await explainWord(message, ac.signal);
+      const result = await explainWord(message, { model: modelId, signal: ac.signal });
       if (requestId !== requestIdRef.current) return;
       setTurns([{ id, query: message, result }]);
     } catch (e) {
@@ -342,6 +423,36 @@ const LanguageExplainChat: React.FC = () => {
 
               {turn.result ? (
                 <Stack spacing={1.25} sx={{ minWidth: 0, width: '100%' }}>
+                  <Stack
+                    direction="row"
+                    spacing={0.75}
+                    useFlexGap
+                    sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap', alignItems: 'center' }}
+                  >
+                    <Chip
+                      size="small"
+                      color="primary"
+                      variant="outlined"
+                      label={shortModelId(turn.result.model || modelId)}
+                      title={turn.result.model}
+                      sx={{ maxWidth: '100%', fontWeight: 600 }}
+                    />
+                    <Chip
+                      size="small"
+                      label={`LLM ${formatMs(turn.result.timings?.llm_ms ?? NaN)}`}
+                      sx={{ fontWeight: 600 }}
+                    />
+                    {turn.result.timings?.azure_ms != null && turn.result.timings.azure_ms > 0 ? (
+                      <Chip
+                        size="small"
+                        variant="outlined"
+                        label={`Azure ${formatMs(turn.result.timings.azure_ms)}`}
+                      />
+                    ) : null}
+                    {turn.result.source ? (
+                      <Chip size="small" variant="outlined" label={turn.result.source} />
+                    ) : null}
+                  </Stack>
                   <Typography
                     variant="body2"
                     sx={{
@@ -513,7 +624,12 @@ const LanguageExplainChat: React.FC = () => {
         </Stack>
       </Box>
 
-      <Stack direction="row" spacing={1} sx={{ alignItems: 'flex-end' }}>
+      <Stack
+        direction="row"
+        spacing={1}
+        useFlexGap
+        sx={{ alignItems: 'flex-end', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}
+      >
         <TextField
           fullWidth
           size="small"
@@ -528,15 +644,69 @@ const LanguageExplainChat: React.FC = () => {
               void send();
             }
           }}
+          sx={{ flex: '1 1 12rem', minWidth: 0 }}
+        />
+        <Autocomplete
+          size="small"
+          options={models.length ? models : [selectedModel]}
+          value={selectedModel}
+          loading={modelsLoading}
+          disabled={busy}
+          disableClearable
+          onChange={(_, next) => {
+            if (!next) return;
+            setModelId(next.id);
+            writeStoredModel(next.id);
+          }}
+          getOptionLabel={modelOptionLabel}
+          isOptionEqualToValue={(a, b) => a.id === b.id}
+          renderOption={(props, option) => (
+            <li {...props} key={option.id}>
+              <Box sx={{ minWidth: 0 }}>
+                <Typography variant="body2" sx={{ fontWeight: 600, letterSpacing: 0 }}>
+                  {option.name}
+                </Typography>
+                <Typography
+                  variant="caption"
+                  color="text.secondary"
+                  sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                >
+                  {option.id}
+                  {option.input_price_per_m != null || option.output_price_per_m != null
+                    ? ` · ${[
+                        option.input_price_per_m != null
+                          ? `in $${option.input_price_per_m}/M`
+                          : null,
+                        option.output_price_per_m != null
+                          ? `out $${option.output_price_per_m}/M`
+                          : null,
+                      ]
+                        .filter(Boolean)
+                        .join(' · ')}`
+                    : ''}
+                </Typography>
+              </Box>
+            </li>
+          )}
+          renderInput={(params) => (
+            <TextField
+              {...params}
+              label="Model"
+              placeholder="Search models"
+              sx={{ minWidth: { xs: '100%', sm: 168 }, width: { xs: '100%', sm: 200 } }}
+            />
+          )}
+          sx={{ flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
         />
         <IconButton
           component={motion.button}
           {...(prefersReducedMotion ? {} : pressScale)}
           color="primary"
-          disabled={!input.trim()}
+          disabled={!input.trim() || busy}
           onClick={() => void send()}
           aria-label="Send"
           transition={appleSpring.snappy}
+          sx={{ flexShrink: 0 }}
         >
           {busy ? <CircularProgress size={20} /> : <SendIcon />}
         </IconButton>
