@@ -26,8 +26,7 @@ import {
 } from '../utils/languagesApi';
 import { appleSpring, pressScale } from '../utils/motion';
 
-const MODEL_STORAGE_KEY = 'zhongli_explain_model_v1';
-const DEFAULT_MODEL_ID = '@cf/zai-org/glm-4.7-flash';
+const MODEL_STORAGE_KEY = 'zhongli_explain_model_v1';const DEFAULT_MODEL_ID = 'gemini-3.5-flash-lite';
 
 interface ChatTurn {
   id: string;
@@ -50,7 +49,8 @@ function shortModelId(id: string): string {
 function readStoredModel(): string {
   try {
     const raw = localStorage.getItem(MODEL_STORAGE_KEY)?.trim();
-    if (raw?.startsWith('@cf/')) return raw;
+    // Migrate away from legacy Workers AI ids.
+    if (raw && !raw.startsWith('@cf/') && raw.startsWith('gemini-')) return raw;
   } catch {
     /* ignore */
   }

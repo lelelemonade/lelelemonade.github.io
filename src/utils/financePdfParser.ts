@@ -277,7 +277,7 @@ export async function parseSparkasseKontoauszug(
         description,
         reference,
         balanceAfterCents: null as number | null,
-        // Categories come from Workers AI backfill after import.
+        // Categories come from Gemini backfill after import.
         category: 'Other' as const,
         isSubscription: false,
         raw: {
