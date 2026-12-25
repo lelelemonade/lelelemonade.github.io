@@ -1,12 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
-  Autocomplete,
   Box,
   Button,
   Chip,
   CircularProgress,
   IconButton,
+  MenuItem,
   Stack,
   TextField,
   Typography,
@@ -67,13 +67,6 @@ function writeStoredModel(id: string): void {
   }
 }
 
-function modelOptionLabel(m: ExplainModelInfo): string {
-  const priceBits: string[] = [];
-  if (m.input_price_per_m != null) priceBits.push(`in $${m.input_price_per_m}/M`);
-  if (m.output_price_per_m != null) priceBits.push(`out $${m.output_price_per_m}/M`);
-  return priceBits.length ? `${m.name} · ${priceBits.join(' · ')}` : m.name;
-}
-
 function langLabel(lang: string): string {
   if (lang === 'zh') return 'Chinese';
   if (lang === 'de') return 'German';
@@ -84,7 +77,7 @@ function langLabel(lang: string): string {
 
 interface LanguageExplainChatProps {
   onClose: () => void;
-  /** Autofocus the query field when the sheet opens (PWA / mobile). */
+  /** Autofocus the query field when the card opens (PWA / mobile). */
   autoFocus?: boolean;
 }
 
@@ -386,28 +379,21 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
       <Box
         sx={{
           flexShrink: 0,
-          pt: 1,
+          pt: 1.5,
           px: 2,
           pb: 1,
         }}
       >
-        <Box
-          aria-hidden
-          sx={{
-            width: 36,
-            height: 4,
-            borderRadius: 2,
-            bgcolor: 'action.disabled',
-            mx: 'auto',
-            mb: 1,
-          }}
-        />
         <Stack
           direction="row"
           spacing={1}
           sx={{ alignItems: 'center', justifyContent: 'space-between' }}
         >
-          <Typography variant="h6" sx={{ letterSpacing: '-0.02em' }}>
+          <Typography
+            id="languages-search-title"
+            variant="h6"
+            sx={{ letterSpacing: '-0.02em' }}
+          >
             Search
           </Typography>
           <IconButton
@@ -721,7 +707,7 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
           flexShrink: 0,
           px: 2,
           pt: 1.25,
-          pb: 'calc(12px + var(--safe-area-inset-bottom))',
+          pb: 1.5,
           borderTop: 1,
           borderColor: 'divider',
           bgcolor: 'background.paper',
@@ -752,23 +738,28 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
             useFlexGap
             sx={{ alignItems: 'flex-end', minWidth: 0, width: '100%' }}
           >
-            <Autocomplete
+            <TextField
+              select
               size="small"
-              options={models.length ? models : [selectedModel]}
-              value={selectedModel}
-              loading={modelsLoading}
-              disabled={busy}
-              disableClearable
-              onChange={(_, next) => {
-                if (!next) return;
-                setModelId(next.id);
-                writeStoredModel(next.id);
+              label="Model"
+              value={selectedModel.id}
+              disabled={busy || modelsLoading}
+              onChange={(e) => {
+                setModelId(e.target.value);
+                writeStoredModel(e.target.value);
               }}
-              getOptionLabel={modelOptionLabel}
-              isOptionEqualToValue={(a, b) => a.id === b.id}
-              renderOption={(props, option) => (
-                <li {...props} key={option.id}>
-                  <Box sx={{ minWidth: 0 }}>
+              slotProps={{
+                select: {
+                  // Div-based select trigger — no editable text, so mobile IME stays closed.
+                  renderValue: () => selectedModel.name,
+                },
+                inputLabel: { shrink: true },
+              }}
+              sx={{ flex: '1 1 auto', minWidth: 0 }}
+            >
+              {(models.length ? models : [selectedModel]).map((option) => (
+                <MenuItem key={option.id} value={option.id}>
+                  <Box sx={{ minWidth: 0, py: 0.25 }}>
                     <Typography variant="body2" sx={{ fontWeight: 600, letterSpacing: 0 }}>
                       {option.name}
                     </Typography>
@@ -792,13 +783,9 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
                         : ''}
                     </Typography>
                   </Box>
-                </li>
-              )}
-              renderInput={(params) => (
-                <TextField {...params} label="Model" placeholder="Search models" />
-              )}
-              sx={{ flex: '1 1 auto', minWidth: 0 }}
-            />
+                </MenuItem>
+              ))}
+            </TextField>
             <IconButton
               component={motion.button}
               {...(prefersReducedMotion ? {} : pressScale)}

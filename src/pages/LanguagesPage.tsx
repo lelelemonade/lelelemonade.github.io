@@ -24,7 +24,7 @@ import {
   Divider,
   Tabs,
   Tab,
-  SwipeableDrawer,
+  Dialog,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
@@ -60,8 +60,6 @@ import LanguageSkillsCharts from '../components/LanguageSkillsCharts';
 import SpeakButton from '../components/SpeakButton';
 import UsageFloat from '../components/UsageFloat';
 import methodMarkdown from '../content/languages/method.md?raw';
-
-const SEARCH_SHEET_VVH_VAR = '--languages-search-sheet-vvh';
 
 type LearnedFilter = 'unlearned' | 'learned' | 'both';
 type ListLang = 'de' | 'en' | 'ja';
@@ -213,27 +211,6 @@ const LanguagesPage: React.FC = () => {
     blurActiveElement();
     setSearchOpen(true);
   }, []);
-
-  // Keep the bottom sheet inside the visual viewport when the iOS keyboard opens.
-  useEffect(() => {
-    if (!searchOpen) return;
-    const root = document.documentElement;
-    const sync = () => {
-      const vv = window.visualViewport;
-      if (!vv || vv.scale > 1) return;
-      root.style.setProperty(SEARCH_SHEET_VVH_VAR, `${vv.height * vv.scale}px`);
-    };
-    sync();
-    window.visualViewport?.addEventListener('resize', sync);
-    window.visualViewport?.addEventListener('scroll', sync);
-    window.addEventListener('resize', sync);
-    return () => {
-      window.visualViewport?.removeEventListener('resize', sync);
-      window.visualViewport?.removeEventListener('scroll', sync);
-      window.removeEventListener('resize', sync);
-      root.style.removeProperty(SEARCH_SHEET_VVH_VAR);
-    };
-  }, [searchOpen]);
 
   useEffect(() => {
     try {
@@ -889,7 +866,7 @@ const LanguagesPage: React.FC = () => {
             color="primary"
             aria-label="Search"
             aria-expanded={searchOpen}
-            aria-controls={searchOpen ? 'languages-search-sheet' : undefined}
+            aria-controls={searchOpen ? 'languages-search-card' : undefined}
             onClick={() => {
               if (searchOpen) closeSearchSheet();
               else openSearchSheet();
@@ -912,15 +889,13 @@ const LanguagesPage: React.FC = () => {
             <SearchIcon sx={{ mr: 1 }} />
             Search
           </Fab>
-          <SwipeableDrawer
-            anchor="bottom"
+          <Dialog
             open={searchOpen}
             onClose={closeSearchSheet}
-            onOpen={openSearchSheet}
-            disableSwipeToOpen
-            swipeAreaWidth={0}
             closeAfterTransition={false}
-            ModalProps={{ keepMounted: false }}
+            maxWidth={false}
+            keepMounted={false}
+            aria-labelledby="languages-search-title"
             slotProps={{
               backdrop: {
                 sx: {
@@ -931,22 +906,23 @@ const LanguagesPage: React.FC = () => {
                 },
               },
               paper: {
-                id: 'languages-search-sheet',
+                id: 'languages-search-card',
                 'aria-label': 'AI word search',
                 sx: {
-                  height: 'min(68dvh, 640px)',
-                  maxHeight: `calc(var(${SEARCH_SHEET_VVH_VAR}, 100dvh) - 12px)`,
-                  borderTopLeftRadius: 16,
-                  borderTopRightRadius: 16,
+                  width: 'min(560px, calc(100% - 32px))',
+                  maxWidth: 560,
+                  height: 'min(480px, calc(100dvh - 48px))',
+                  maxHeight: 480,
+                  m: 2,
+                  borderRadius: 3,
                   overflow: 'hidden',
-                  // Leave ~32% of the viewport free so the word list peeks above.
                   boxShadow: (theme) => theme.shadows[8],
                 },
               },
             }}
           >
             <LanguageExplainChat onClose={closeSearchSheet} />
-          </SwipeableDrawer>
+          </Dialog>
         </>
       ) : null}
 
