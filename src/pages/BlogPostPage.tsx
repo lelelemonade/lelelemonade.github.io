@@ -30,9 +30,9 @@ interface BlogPostWithTags extends Post {
   tags?: string[];
 }
 
-interface RouteParams {
+type RouteParams = {
   id: string;
-}
+};
 
 const BlogPostPage: React.FC = () => {
   const { id } = useParams<RouteParams>();

@@ -14,7 +14,7 @@ interface MarkdownRendererProps {
 interface CodeProps {
   inline?: boolean;
   className?: string;
-  children: React.ReactNode;
+  children?: React.ReactNode;
 }
 
 const MarkdownRenderer: React.FC<MarkdownRendererProps> = ({ content, frontmatter = true }) => {

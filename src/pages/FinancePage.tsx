@@ -658,12 +658,14 @@ const FinancePage: React.FC = () => {
           setSelected(null);
         }}
         closeAfterTransition={false}
-        PaperProps={{
-          sx: {
-            width: { xs: '100%', sm: 420 },
-            p: 2.5,
-            pt: 'calc(16px + var(--safe-area-inset-top))',
-            pb: 'calc(16px + var(--safe-area-inset-bottom))',
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: '100%', sm: 420 },
+              p: 2.5,
+              pt: 'calc(16px + var(--safe-area-inset-top))',
+              pb: 'calc(16px + var(--safe-area-inset-bottom))',
+            },
           },
         }}
       >
@@ -704,12 +706,14 @@ const FinancePage: React.FC = () => {
           setSelectedSubscription(null);
         }}
         closeAfterTransition={false}
-        PaperProps={{
-          sx: {
-            width: { xs: '100%', sm: 440 },
-            p: 2.5,
-            pt: 'calc(16px + var(--safe-area-inset-top))',
-            pb: 'calc(16px + var(--safe-area-inset-bottom))',
+        slotProps={{
+          paper: {
+            sx: {
+              width: { xs: '100%', sm: 440 },
+              p: 2.5,
+              pt: 'calc(16px + var(--safe-area-inset-top))',
+              pb: 'calc(16px + var(--safe-area-inset-bottom))',
+            },
           },
         }}
       >

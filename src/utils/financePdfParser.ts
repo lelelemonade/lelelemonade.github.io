@@ -1,8 +1,14 @@
-import { getDocument, GlobalWorkerOptions, type TextItem } from 'pdfjs-dist';
+import { getDocument, GlobalWorkerOptions } from 'pdfjs-dist';
 import pdfWorkerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { detectSubscriptions, type FinanceCategory } from './financeCategorize';
 
 GlobalWorkerOptions.workerSrc = pdfWorkerUrl;
+
+/** pdfjs TextItem shape we rely on (not re-exported from the package entry). */
+type PdfTextItem = {
+  str: string;
+  transform: number[];
+};
 
 export interface ParsedFinanceTransaction {
   bookingDate: string | null;
@@ -83,7 +89,7 @@ async function extractLines(data: ArrayBuffer): Promise<string[]> {
 
     for (const item of content.items) {
       if (!('str' in item)) continue;
-      const textItem = item as TextItem;
+      const textItem = item as PdfTextItem;
       const y = Math.round(textItem.transform[5]);
       if (lastY !== null && Math.abs(y - lastY) > 2) {
         const trimmed = buf.trim();

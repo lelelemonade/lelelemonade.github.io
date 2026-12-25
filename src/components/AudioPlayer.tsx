@@ -34,7 +34,9 @@ const AudioPlayer: React.FC<AudioPlayerProps> = ({ audioFile, tooltipText }) => 
   const setupAudioContext = (): void => {
     // Create audio context if it doesn't exist
     if (!audioContext && audioRef.current) {
-      const newAudioContext = new (window.AudioContext || window.webkitAudioContext)();
+      const AudioContextCtor = window.AudioContext ?? window.webkitAudioContext;
+      if (!AudioContextCtor) return;
+      const newAudioContext = new AudioContextCtor();
       const newAnalyser = newAudioContext.createAnalyser();
       
       newAnalyser.fftSize = 256;

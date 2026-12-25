@@ -22,9 +22,9 @@ import { getNewsPosts, Post } from '../utils/markdownLoader';
 import { scrollWindowTo } from '../utils/scroll';
 import { appleSpring, fadeOnly } from '../utils/motion';
 
-interface RouteParams {
+type RouteParams = {
   id: string;
-}
+};
 
 const NewsPostPage: React.FC = () => {
   const { id } = useParams<RouteParams>();
