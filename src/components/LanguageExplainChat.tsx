@@ -11,6 +11,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material';
+import CloseIcon from '@mui/icons-material/Close';
 import SendIcon from '@mui/icons-material/Send';
 import { Link as RouterLink } from 'react-router-dom';
 import { motion, useReducedMotion } from 'framer-motion';
@@ -73,10 +74,15 @@ function modelOptionLabel(m: ExplainModelInfo): string {
 }
 
 function langLabel(lang: string): string {
+  if (lang === 'zh') return 'Chinese';
   if (lang === 'de') return 'German';
   if (lang === 'en') return 'English';
   if (lang === 'ja') return 'Japanese';
   return lang;
+}
+
+interface LanguageExplainChatProps {
+  onClose?: () => void;
 }
 
 function newId(): string {
@@ -226,7 +232,7 @@ async function addFromExplain(
   return { created, linked, skipped, deId };
 }
 
-const LanguageExplainChat: React.FC = () => {
+const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) => {
   const prefersReducedMotion = useReducedMotion();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -345,9 +351,27 @@ const LanguageExplainChat: React.FC = () => {
 
   return (
     <Box>
-      <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1.5 }}>
-        Search
-      </Typography>
+      <Stack
+        direction="row"
+        spacing={1}
+        sx={{ mb: 1.5, alignItems: 'center', justifyContent: 'space-between' }}
+      >
+        <Typography variant="h6" sx={{ letterSpacing: '-0.02em' }}>
+          Search
+        </Typography>
+        {onClose ? (
+          <IconButton
+            component={motion.button}
+            {...(prefersReducedMotion ? {} : pressScale)}
+            size="small"
+            aria-label="Close search"
+            onClick={onClose}
+            transition={appleSpring.snappy}
+          >
+            <CloseIcon fontSize="small" />
+          </IconButton>
+        ) : null}
+      </Stack>
 
       {banner ? (
         <Alert
@@ -359,275 +383,13 @@ const LanguageExplainChat: React.FC = () => {
         </Alert>
       ) : null}
 
-      <Box
-        sx={{
-          maxHeight: { xs: 360, sm: 420 },
-          overflowX: 'hidden',
-          overflowY: 'auto',
-          mb: 1.5,
-          pr: 0.5,
-          minWidth: 0,
-          width: '100%',
-          // Mobile: pan vertically only — never invite sideways swipe for content.
-          touchAction: 'pan-y',
-          WebkitOverflowScrolling: 'touch',
-        }}
-      >
-        {turns.length === 0 ? (
-          <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
-            Example: 犹豫、截止日期、把关…
-          </Typography>
-        ) : null}
-
-        <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
-          {turns.map((turn) => (
-            <Box
-              key={turn.id}
-              component={motion.div}
-              layout={!prefersReducedMotion}
-              transition={appleSpring.default}
-              sx={{ minWidth: 0, width: '100%' }}
-            >
-              <Typography
-                variant="subtitle2"
-                sx={{
-                  letterSpacing: 0,
-                  mb: 0.75,
-                  color: 'text.primary',
-                  overflowWrap: 'anywhere',
-                }}
-              >
-                {turn.query}
-              </Typography>
-
-              {!turn.result && !turn.error ? (
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
-                  <CircularProgress size={16} />
-                  <Typography variant="body2" color="text.secondary">
-                    Thinking…
-                  </Typography>
-                </Stack>
-              ) : null}
-
-              {turn.error ? (
-                <Alert severity="error">{turn.error}</Alert>
-              ) : null}
-
-              {turn.result ? (
-                <Stack spacing={1.25} sx={{ minWidth: 0, width: '100%' }}>
-                  <Stack
-                    direction="row"
-                    spacing={0.75}
-                    useFlexGap
-                    sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap', alignItems: 'center' }}
-                  >
-                    <Chip
-                      size="small"
-                      color="primary"
-                      variant="outlined"
-                      label={shortModelId(turn.result.model || modelId)}
-                      title={turn.result.model}
-                      sx={{ maxWidth: '100%', fontWeight: 600 }}
-                    />
-                    <Chip
-                      size="small"
-                      label={`LLM ${formatMs(turn.result.timings?.llm_ms ?? NaN)}`}
-                      sx={{ fontWeight: 600 }}
-                    />
-                    {turn.result.timings?.azure_ms != null && turn.result.timings.azure_ms > 0 ? (
-                      <Chip
-                        size="small"
-                        variant="outlined"
-                        label={`Azure ${formatMs(turn.result.timings.azure_ms)}`}
-                      />
-                    ) : null}
-                    {turn.result.source ? (
-                      <Chip size="small" variant="outlined" label={turn.result.source} />
-                    ) : null}
-                  </Stack>
-                  <Typography
-                    variant="body2"
-                    sx={{
-                      color: 'text.secondary',
-                      lineHeight: 1.6,
-                      letterSpacing: 0,
-                      overflowWrap: 'anywhere',
-                    }}
-                  >
-                    {turn.result.explanation_zh}
-                  </Typography>
-
-                  {(['de', 'en', 'ja'] as const).map((lang) => {
-                    const alts = turn.result!.alternatives?.[lang] ?? [];
-                    if (alts.length === 0) return null;
-                    return (
-                      <Box key={lang} sx={{ minWidth: 0, width: '100%' }}>
-                        <Typography
-                          variant="caption"
-                          color="text.secondary"
-                          sx={{ display: 'block', mb: 0.5 }}
-                        >
-                          {langLabel(lang)} alternatives
-                        </Typography>
-                        <Stack
-                          direction="row"
-                          spacing={0.75}
-                          useFlexGap
-                          sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap' }}
-                        >
-                          {alts.map((a) => (
-                            <Chip
-                              key={`${lang}-${a.lemma}`}
-                              size="small"
-                              label={a.note_zh ? `${a.lemma} — ${a.note_zh}` : a.lemma}
-                              variant="outlined"
-                              sx={{
-                                maxWidth: '100%',
-                                height: 'auto',
-                                '& .MuiChip-label': {
-                                  display: 'block',
-                                  whiteSpace: 'normal',
-                                  overflowWrap: 'anywhere',
-                                  py: 0.5,
-                                  lineHeight: 1.35,
-                                },
-                              }}
-                            />
-                          ))}
-                        </Stack>
-                      </Box>
-                    );
-                  })}
-
-                  {turn.result.proposals.length > 0 ? (
-                    <Box
-                      sx={{
-                        pt: 1,
-                        borderTop: '1px solid',
-                        borderColor: 'divider',
-                        minWidth: 0,
-                        width: '100%',
-                      }}
-                    >
-                      <Stack
-                        direction="row"
-                        spacing={1}
-                        useFlexGap
-                        sx={{
-                          mb: 1,
-                          minWidth: 0,
-                          alignItems: 'center',
-                          justifyContent: 'space-between',
-                          flexWrap: 'wrap',
-                        }}
-                      >
-                        <Typography variant="subtitle2" sx={{ letterSpacing: 0 }}>
-                          Proposed words
-                        </Typography>
-                        <Button
-                          component={motion.button}
-                          {...(prefersReducedMotion ? {} : pressScale)}
-                          size="small"
-                          variant="contained"
-                          disabled={addingKey === turn.id}
-                          onClick={() => void handleAdd(turn.id, turn.result!)}
-                          transition={appleSpring.snappy}
-                          sx={{ flexShrink: 0 }}
-                        >
-                          {addingKey === turn.id ? 'Adding…' : 'Add words'}
-                        </Button>
-                      </Stack>
-                      <Stack spacing={1} sx={{ minWidth: 0, width: '100%' }}>
-                        {turn.result.proposals.map((p) => (
-                          <Box
-                            key={`${p.language}-${p.lemma}-${p.pos}`}
-                            sx={{
-                              minWidth: 0,
-                              width: '100%',
-                              p: 1,
-                              borderRadius: 1.5,
-                              border: 1,
-                              borderColor: 'divider',
-                              bgcolor: 'action.hover',
-                            }}
-                          >
-                            <Stack
-                              direction="row"
-                              spacing={0.75}
-                              useFlexGap
-                              sx={{ mb: 0.5, minWidth: 0, alignItems: 'center', flexWrap: 'wrap' }}
-                            >
-                              <Chip size="small" label={langLabel(p.language)} />
-                              <Chip size="small" label={p.pos} variant="outlined" />
-                              {p.exists && p.existing_id ? (
-                                <Chip
-                                  size="small"
-                                  color="success"
-                                  component={RouterLink}
-                                  to={`/languages/${p.existing_id}`}
-                                  clickable
-                                  label="In vocab"
-                                  sx={{ ml: 'auto' }}
-                                />
-                              ) : p.exists ? (
-                                <Chip
-                                  size="small"
-                                  color="success"
-                                  label="In vocab"
-                                  sx={{ ml: 'auto' }}
-                                />
-                              ) : (
-                                <Chip
-                                  size="small"
-                                  label="Missing"
-                                  variant="outlined"
-                                  sx={{ ml: 'auto' }}
-                                />
-                              )}
-                            </Stack>
-                            <Typography
-                              variant="body2"
-                              sx={{
-                                letterSpacing: 0,
-                                fontWeight: 600,
-                                overflowWrap: 'anywhere',
-                              }}
-                            >
-                              {p.lemma}
-                            </Typography>
-                            {p.explanations_zh?.length ? (
-                              <Typography
-                                variant="body2"
-                                color="text.secondary"
-                                sx={{ mt: 0.25, overflowWrap: 'anywhere', lineHeight: 1.45 }}
-                              >
-                                {p.explanations_zh.join(' / ')}
-                              </Typography>
-                            ) : null}
-                          </Box>
-                        ))}
-                      </Stack>
-                    </Box>
-                  ) : null}
-                </Stack>
-              ) : null}
-            </Box>
-          ))}
-        </Stack>
-      </Box>
-
-      <Stack
-        direction="row"
-        spacing={1}
-        useFlexGap
-        sx={{ alignItems: 'flex-end', flexWrap: { xs: 'wrap', sm: 'nowrap' } }}
-      >
+      <Stack spacing={1.25} sx={{ mb: 1.5, minWidth: 0, width: '100%' }}>
         <TextField
           fullWidth
           size="small"
           multiline
           maxRows={3}
-          placeholder="中文词或短语…"
+          placeholder="中文 / Deutsch / English / 日本語…"
           value={input}
           onChange={(e) => setInput(e.target.value)}
           onKeyDown={(e) => {
@@ -636,73 +398,339 @@ const LanguageExplainChat: React.FC = () => {
               void send();
             }
           }}
-          sx={{ flex: '1 1 12rem', minWidth: 0 }}
+          helperText="AI detects the language you typed."
+          sx={{ minWidth: 0 }}
         />
-        <Autocomplete
-          size="small"
-          options={models.length ? models : [selectedModel]}
-          value={selectedModel}
-          loading={modelsLoading}
-          disabled={busy}
-          disableClearable
-          onChange={(_, next) => {
-            if (!next) return;
-            setModelId(next.id);
-            writeStoredModel(next.id);
-          }}
-          getOptionLabel={modelOptionLabel}
-          isOptionEqualToValue={(a, b) => a.id === b.id}
-          renderOption={(props, option) => (
-            <li {...props} key={option.id}>
-              <Box sx={{ minWidth: 0 }}>
-                <Typography variant="body2" sx={{ fontWeight: 600, letterSpacing: 0 }}>
-                  {option.name}
-                </Typography>
-                <Typography
-                  variant="caption"
-                  color="text.secondary"
-                  sx={{ display: 'block', overflowWrap: 'anywhere' }}
-                >
-                  {option.id}
-                  {option.input_price_per_m != null || option.output_price_per_m != null
-                    ? ` · ${[
-                        option.input_price_per_m != null
-                          ? `in $${option.input_price_per_m}/M`
-                          : null,
-                        option.output_price_per_m != null
-                          ? `out $${option.output_price_per_m}/M`
-                          : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}`
-                    : ''}
-                </Typography>
-              </Box>
-            </li>
-          )}
-          renderInput={(params) => (
-            <TextField
-              {...params}
-              label="Model"
-              placeholder="Search models"
-              sx={{ minWidth: { xs: '100%', sm: 168 }, width: { xs: '100%', sm: 200 } }}
-            />
-          )}
-          sx={{ flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
-        />
-        <IconButton
-          component={motion.button}
-          {...(prefersReducedMotion ? {} : pressScale)}
-          color="primary"
-          disabled={!input.trim() || busy}
-          onClick={() => void send()}
-          aria-label="Send"
-          transition={appleSpring.snappy}
-          sx={{ flexShrink: 0 }}
+        <Stack
+          direction="row"
+          spacing={1}
+          useFlexGap
+          sx={{ alignItems: 'flex-end', minWidth: 0, width: '100%' }}
         >
-          {busy ? <CircularProgress size={20} /> : <SendIcon />}
-        </IconButton>
+          <Autocomplete
+            size="small"
+            options={models.length ? models : [selectedModel]}
+            value={selectedModel}
+            loading={modelsLoading}
+            disabled={busy}
+            disableClearable
+            onChange={(_, next) => {
+              if (!next) return;
+              setModelId(next.id);
+              writeStoredModel(next.id);
+            }}
+            getOptionLabel={modelOptionLabel}
+            isOptionEqualToValue={(a, b) => a.id === b.id}
+            renderOption={(props, option) => (
+              <li {...props} key={option.id}>
+                <Box sx={{ minWidth: 0 }}>
+                  <Typography variant="body2" sx={{ fontWeight: 600, letterSpacing: 0 }}>
+                    {option.name}
+                  </Typography>
+                  <Typography
+                    variant="caption"
+                    color="text.secondary"
+                    sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                  >
+                    {option.id}
+                    {option.input_price_per_m != null || option.output_price_per_m != null
+                      ? ` · ${[
+                          option.input_price_per_m != null
+                            ? `in $${option.input_price_per_m}/M`
+                            : null,
+                          option.output_price_per_m != null
+                            ? `out $${option.output_price_per_m}/M`
+                            : null,
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}`
+                      : ''}
+                  </Typography>
+                </Box>
+              </li>
+            )}
+            renderInput={(params) => (
+              <TextField {...params} label="Model" placeholder="Search models" />
+            )}
+            sx={{ flex: '1 1 auto', minWidth: 0 }}
+          />
+          <IconButton
+            component={motion.button}
+            {...(prefersReducedMotion ? {} : pressScale)}
+            color="primary"
+            disabled={!input.trim() || busy}
+            onClick={() => void send()}
+            aria-label="Search"
+            transition={appleSpring.snappy}
+            sx={{ flexShrink: 0, mb: 0.25 }}
+          >
+            {busy ? <CircularProgress size={20} /> : <SendIcon />}
+          </IconButton>
+        </Stack>
       </Stack>
+
+      {turns.length > 0 ? (
+        <Box
+          sx={{
+            maxHeight: { xs: 360, sm: 420 },
+            overflowX: 'hidden',
+            overflowY: 'auto',
+            pr: 0.5,
+            minWidth: 0,
+            width: '100%',
+            touchAction: 'pan-y',
+            WebkitOverflowScrolling: 'touch',
+          }}
+        >
+          <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
+            {turns.map((turn) => (
+              <Box
+                key={turn.id}
+                component={motion.div}
+                layout={!prefersReducedMotion}
+                transition={appleSpring.default}
+                sx={{ minWidth: 0, width: '100%' }}
+              >
+                <Typography
+                  variant="subtitle2"
+                  sx={{
+                    letterSpacing: 0,
+                    mb: 0.75,
+                    color: 'text.primary',
+                    overflowWrap: 'anywhere',
+                  }}
+                >
+                  {turn.query}
+                </Typography>
+
+                {!turn.result && !turn.error ? (
+                  <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                    <CircularProgress size={16} />
+                    <Typography variant="body2" color="text.secondary">
+                      Thinking…
+                    </Typography>
+                  </Stack>
+                ) : null}
+
+                {turn.error ? <Alert severity="error">{turn.error}</Alert> : null}
+
+                {turn.result ? (
+                  <Stack spacing={1.25} sx={{ minWidth: 0, width: '100%' }}>
+                    <Stack
+                      direction="row"
+                      spacing={0.75}
+                      useFlexGap
+                      sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap', alignItems: 'center' }}
+                    >
+                      {turn.result.input_language ? (
+                        <Chip
+                          size="small"
+                          color="secondary"
+                          variant="outlined"
+                          label={langLabel(turn.result.input_language)}
+                          sx={{ fontWeight: 600 }}
+                        />
+                      ) : null}
+                      <Chip
+                        size="small"
+                        color="primary"
+                        variant="outlined"
+                        label={shortModelId(turn.result.model || modelId)}
+                        title={turn.result.model}
+                        sx={{ maxWidth: '100%', fontWeight: 600 }}
+                      />
+                      <Chip
+                        size="small"
+                        label={`LLM ${formatMs(turn.result.timings?.llm_ms ?? NaN)}`}
+                        sx={{ fontWeight: 600 }}
+                      />
+                      {turn.result.timings?.azure_ms != null && turn.result.timings.azure_ms > 0 ? (
+                        <Chip
+                          size="small"
+                          variant="outlined"
+                          label={`Azure ${formatMs(turn.result.timings.azure_ms)}`}
+                        />
+                      ) : null}
+                      {turn.result.source ? (
+                        <Chip size="small" variant="outlined" label={turn.result.source} />
+                      ) : null}
+                    </Stack>
+                    <Typography
+                      variant="body2"
+                      sx={{
+                        color: 'text.secondary',
+                        lineHeight: 1.6,
+                        letterSpacing: 0,
+                        overflowWrap: 'anywhere',
+                      }}
+                    >
+                      {turn.result.explanation_zh}
+                    </Typography>
+
+                    {(['de', 'en', 'ja'] as const).map((lang) => {
+                      const alts = turn.result!.alternatives?.[lang] ?? [];
+                      if (alts.length === 0) return null;
+                      return (
+                        <Box key={lang} sx={{ minWidth: 0, width: '100%' }}>
+                          <Typography
+                            variant="caption"
+                            color="text.secondary"
+                            sx={{ display: 'block', mb: 0.5 }}
+                          >
+                            {langLabel(lang)} alternatives
+                          </Typography>
+                          <Stack
+                            direction="row"
+                            spacing={0.75}
+                            useFlexGap
+                            sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap' }}
+                          >
+                            {alts.map((a) => (
+                              <Chip
+                                key={`${lang}-${a.lemma}`}
+                                size="small"
+                                label={a.note_zh ? `${a.lemma} — ${a.note_zh}` : a.lemma}
+                                variant="outlined"
+                                sx={{
+                                  maxWidth: '100%',
+                                  height: 'auto',
+                                  '& .MuiChip-label': {
+                                    display: 'block',
+                                    whiteSpace: 'normal',
+                                    overflowWrap: 'anywhere',
+                                    py: 0.5,
+                                    lineHeight: 1.35,
+                                  },
+                                }}
+                              />
+                            ))}
+                          </Stack>
+                        </Box>
+                      );
+                    })}
+
+                    {turn.result.proposals.length > 0 ? (
+                      <Box
+                        sx={{
+                          pt: 1,
+                          borderTop: '1px solid',
+                          borderColor: 'divider',
+                          minWidth: 0,
+                          width: '100%',
+                        }}
+                      >
+                        <Stack
+                          direction="row"
+                          spacing={1}
+                          useFlexGap
+                          sx={{
+                            mb: 1,
+                            minWidth: 0,
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            flexWrap: 'wrap',
+                          }}
+                        >
+                          <Typography variant="subtitle2" sx={{ letterSpacing: 0 }}>
+                            Proposed words
+                          </Typography>
+                          <Button
+                            component={motion.button}
+                            {...(prefersReducedMotion ? {} : pressScale)}
+                            size="small"
+                            variant="contained"
+                            disabled={addingKey === turn.id}
+                            onClick={() => void handleAdd(turn.id, turn.result!)}
+                            transition={appleSpring.snappy}
+                            sx={{ flexShrink: 0 }}
+                          >
+                            {addingKey === turn.id ? 'Adding…' : 'Add words'}
+                          </Button>
+                        </Stack>
+                        <Stack spacing={1} sx={{ minWidth: 0, width: '100%' }}>
+                          {turn.result.proposals.map((p) => (
+                            <Box
+                              key={`${p.language}-${p.lemma}-${p.pos}`}
+                              sx={{
+                                minWidth: 0,
+                                width: '100%',
+                                p: 1,
+                                borderRadius: 1.5,
+                                border: 1,
+                                borderColor: 'divider',
+                                bgcolor: 'action.hover',
+                              }}
+                            >
+                              <Stack
+                                direction="row"
+                                spacing={0.75}
+                                useFlexGap
+                                sx={{
+                                  mb: 0.5,
+                                  minWidth: 0,
+                                  alignItems: 'center',
+                                  flexWrap: 'wrap',
+                                }}
+                              >
+                                <Chip size="small" label={langLabel(p.language)} />
+                                <Chip size="small" label={p.pos} variant="outlined" />
+                                {p.exists && p.existing_id ? (
+                                  <Chip
+                                    size="small"
+                                    color="success"
+                                    component={RouterLink}
+                                    to={`/languages/${p.existing_id}`}
+                                    clickable
+                                    label="In vocab"
+                                    sx={{ ml: 'auto' }}
+                                  />
+                                ) : p.exists ? (
+                                  <Chip
+                                    size="small"
+                                    color="success"
+                                    label="In vocab"
+                                    sx={{ ml: 'auto' }}
+                                  />
+                                ) : (
+                                  <Chip
+                                    size="small"
+                                    label="Missing"
+                                    variant="outlined"
+                                    sx={{ ml: 'auto' }}
+                                  />
+                                )}
+                              </Stack>
+                              <Typography
+                                variant="body2"
+                                sx={{
+                                  letterSpacing: 0,
+                                  fontWeight: 600,
+                                  overflowWrap: 'anywhere',
+                                }}
+                              >
+                                {p.lemma}
+                              </Typography>
+                              {p.explanations_zh?.length ? (
+                                <Typography
+                                  variant="body2"
+                                  color="text.secondary"
+                                  sx={{ mt: 0.25, overflowWrap: 'anywhere', lineHeight: 1.45 }}
+                                >
+                                  {p.explanations_zh.join(' / ')}
+                                </Typography>
+                              ) : null}
+                            </Box>
+                          ))}
+                        </Stack>
+                      </Box>
+                    ) : null}
+                  </Stack>
+                ) : null}
+              </Box>
+            ))}
+          </Stack>
+        </Box>
+      ) : null}
     </Box>
   );
 };

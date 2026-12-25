@@ -571,6 +571,8 @@ export interface ExplainResult {
   };
   proposals: ExplainProposal[];
   model: string;
+  /** Detected input language: zh | de | en | ja */
+  input_language?: string | null;
   source?: 'llm' | 'azure_fallback' | string;
   timings?: { llm_ms: number; azure_ms: number };
 }
