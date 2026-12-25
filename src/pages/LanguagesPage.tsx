@@ -48,6 +48,7 @@ import {
   WordsSort,
   patchWord,
 } from '../utils/languagesApi';
+import { useVisualViewportBox } from '../utils/visualViewport';
 import { blurActiveElement, restoreFocus } from '../utils/focus';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 import {
@@ -192,6 +193,7 @@ const LanguagesPage: React.FC = () => {
   const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
   const [canWrite, setCanWrite] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const searchViewport = useVisualViewportBox(searchOpen);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
@@ -866,7 +868,7 @@ const LanguagesPage: React.FC = () => {
             color="primary"
             aria-label="Search"
             aria-expanded={searchOpen}
-            aria-controls={searchOpen ? 'languages-search-card' : undefined}
+            aria-controls={searchOpen ? 'languages-search-sheet' : undefined}
             onClick={() => {
               if (searchOpen) closeSearchSheet();
               else openSearchSheet();
@@ -892,8 +894,10 @@ const LanguagesPage: React.FC = () => {
           <Dialog
             open={searchOpen}
             onClose={closeSearchSheet}
+            fullScreen
+            disableAutoFocus
+            disableRestoreFocus
             closeAfterTransition={false}
-            maxWidth={false}
             keepMounted={false}
             aria-labelledby="languages-search-title"
             slotProps={{
@@ -901,27 +905,40 @@ const LanguagesPage: React.FC = () => {
                 sx: {
                   bgcolor: (theme) =>
                     theme.palette.mode === 'dark'
-                      ? 'rgba(0,0,0,0.45)'
-                      : 'rgba(15, 23, 42, 0.28)',
+                      ? 'rgba(0,0,0,0.55)'
+                      : 'rgba(15, 23, 42, 0.35)',
                 },
               },
               paper: {
-                id: 'languages-search-card',
+                id: 'languages-search-sheet',
                 'aria-label': 'AI word search',
                 sx: {
-                  width: 'min(560px, calc(100% - 32px))',
-                  maxWidth: 560,
-                  height: 'min(480px, calc(100dvh - 48px))',
-                  maxHeight: 480,
-                  m: 2,
-                  borderRadius: 3,
+                  m: 0,
+                  width: '100%',
+                  maxWidth: '100%',
+                  // Sit in the visual viewport so the composer stays above the IME.
+                  position: 'fixed',
+                  top: searchViewport.offsetTop,
+                  left: 0,
+                  right: 0,
+                  height: searchViewport.height
+                    ? `${searchViewport.height}px`
+                    : '100dvh',
+                  maxHeight: searchViewport.height
+                    ? `${searchViewport.height}px`
+                    : '100dvh',
+                  borderRadius: 0,
                   overflow: 'hidden',
-                  boxShadow: (theme) => theme.shadows[8],
+                  bgcolor: 'background.paper',
                 },
               },
             }}
           >
-            <LanguageExplainChat onClose={closeSearchSheet} />
+            <LanguageExplainChat
+              onClose={closeSearchSheet}
+              autoFocus={false}
+              keyboardOpen={searchViewport.keyboardOpen}
+            />
           </Dialog>
         </>
       ) : null}
