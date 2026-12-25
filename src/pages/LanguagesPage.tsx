@@ -24,6 +24,7 @@ import {
   Divider,
   Tabs,
   Tab,
+  SwipeableDrawer,
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
@@ -47,6 +48,7 @@ import {
   WordsSort,
   patchWord,
 } from '../utils/languagesApi';
+import { blurActiveElement, restoreFocus } from '../utils/focus';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
 import {
   rememberLanguagesHighlight,
@@ -58,6 +60,8 @@ import LanguageSkillsCharts from '../components/LanguageSkillsCharts';
 import SpeakButton from '../components/SpeakButton';
 import UsageFloat from '../components/UsageFloat';
 import methodMarkdown from '../content/languages/method.md?raw';
+
+const SEARCH_SHEET_VVH_VAR = '--languages-search-sheet-vvh';
 
 type LearnedFilter = 'unlearned' | 'learned' | 'both';
 type ListLang = 'de' | 'en' | 'ja';
@@ -198,6 +202,38 @@ const LanguagesPage: React.FC = () => {
   } | null>(null);
   const loadMoreSentinelRef = useRef<HTMLDivElement | null>(null);
   const loadingMoreRef = useRef(false);
+  const searchFabRef = useRef<HTMLButtonElement | null>(null);
+
+  const closeSearchSheet = useCallback(() => {
+    setSearchOpen(false);
+    restoreFocus(searchFabRef.current);
+  }, []);
+
+  const openSearchSheet = useCallback(() => {
+    blurActiveElement();
+    setSearchOpen(true);
+  }, []);
+
+  // Keep the bottom sheet inside the visual viewport when the iOS keyboard opens.
+  useEffect(() => {
+    if (!searchOpen) return;
+    const root = document.documentElement;
+    const sync = () => {
+      const vv = window.visualViewport;
+      if (!vv || vv.scale > 1) return;
+      root.style.setProperty(SEARCH_SHEET_VVH_VAR, `${vv.height * vv.scale}px`);
+    };
+    sync();
+    window.visualViewport?.addEventListener('resize', sync);
+    window.visualViewport?.addEventListener('scroll', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      window.visualViewport?.removeEventListener('resize', sync);
+      window.visualViewport?.removeEventListener('scroll', sync);
+      window.removeEventListener('resize', sync);
+      root.style.removeProperty(SEARCH_SHEET_VVH_VAR);
+    };
+  }, [searchOpen]);
 
   useEffect(() => {
     try {
@@ -473,39 +509,35 @@ const LanguagesPage: React.FC = () => {
         <LanguageSkillsCharts stats={stats} skipEntrance={skipEntrance} />
       ) : null}
 
-      <Box
-        component={motion.div}
-        {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0.08))}
-        sx={{
-          mb: 3,
-          p: { xs: 2, sm: 2.5 },
-          borderRadius: 2,
-          bgcolor: 'background.paper',
-          border: 1,
-          borderColor: 'divider',
-          minWidth: 0,
-          maxWidth: '100%',
-          overflowX: 'hidden',
-        }}
-      >
-        {canWrite && searchOpen ? (
-          <LanguageExplainChat onClose={() => setSearchOpen(false)} />
-        ) : (
-          <>
-            <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
-              How I learn
-            </Typography>
-            <Box
-              sx={{
-                '& p': { m: 0, mb: 1.25, color: 'text.secondary', lineHeight: 1.6 },
-                '& strong': { color: 'text.primary', fontWeight: 600 },
-              }}
-            >
-              <ReactMarkdown>{methodBody}</ReactMarkdown>
-            </Box>
-          </>
-        )}
-      </Box>
+      {!canWrite ? (
+        <Box
+          component={motion.div}
+          {...(prefersReducedMotion || skipEntrance ? {} : fadeUp(0.08))}
+          sx={{
+            mb: 3,
+            p: { xs: 2, sm: 2.5 },
+            borderRadius: 2,
+            bgcolor: 'background.paper',
+            border: 1,
+            borderColor: 'divider',
+            minWidth: 0,
+            maxWidth: '100%',
+            overflowX: 'hidden',
+          }}
+        >
+          <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
+            How I learn
+          </Typography>
+          <Box
+            sx={{
+              '& p': { m: 0, mb: 1.25, color: 'text.secondary', lineHeight: 1.6 },
+              '& strong': { color: 'text.primary', fontWeight: 600 },
+            }}
+          >
+            <ReactMarkdown>{methodBody}</ReactMarkdown>
+          </Box>
+        </Box>
+      ) : null}
 
       <Tabs
         value={lang}
@@ -852,10 +884,16 @@ const LanguagesPage: React.FC = () => {
         <>
           <UsageFloat />
           <Fab
+            ref={searchFabRef}
             variant="extended"
             color="primary"
-            aria-label={searchOpen ? 'Close search' : 'Search'}
-            onClick={() => setSearchOpen((open) => !open)}
+            aria-label="Search"
+            aria-expanded={searchOpen}
+            aria-controls={searchOpen ? 'languages-search-sheet' : undefined}
+            onClick={() => {
+              if (searchOpen) closeSearchSheet();
+              else openSearchSheet();
+            }}
             sx={{
               position: 'fixed',
               bottom: 'calc(24px + var(--safe-area-inset-bottom))',
@@ -863,6 +901,8 @@ const LanguagesPage: React.FC = () => {
               textTransform: 'none',
               letterSpacing: 0,
               touchAction: 'manipulation',
+              visibility: searchOpen ? 'hidden' : 'visible',
+              pointerEvents: searchOpen ? 'none' : 'auto',
               '&:active': { transform: 'scale(0.97)' },
               '@media (prefers-reduced-motion: reduce)': {
                 '&:active': { transform: 'none' },
@@ -872,6 +912,41 @@ const LanguagesPage: React.FC = () => {
             <SearchIcon sx={{ mr: 1 }} />
             Search
           </Fab>
+          <SwipeableDrawer
+            anchor="bottom"
+            open={searchOpen}
+            onClose={closeSearchSheet}
+            onOpen={openSearchSheet}
+            disableSwipeToOpen
+            swipeAreaWidth={0}
+            closeAfterTransition={false}
+            ModalProps={{ keepMounted: false }}
+            slotProps={{
+              backdrop: {
+                sx: {
+                  bgcolor: (theme) =>
+                    theme.palette.mode === 'dark'
+                      ? 'rgba(0,0,0,0.45)'
+                      : 'rgba(15, 23, 42, 0.28)',
+                },
+              },
+              paper: {
+                id: 'languages-search-sheet',
+                'aria-label': 'AI word search',
+                sx: {
+                  height: 'min(68dvh, 640px)',
+                  maxHeight: `calc(var(${SEARCH_SHEET_VVH_VAR}, 100dvh) - 12px)`,
+                  borderTopLeftRadius: 16,
+                  borderTopRightRadius: 16,
+                  overflow: 'hidden',
+                  // Leave ~32% of the viewport free so the word list peeks above.
+                  boxShadow: (theme) => theme.shadows[8],
+                },
+              },
+            }}
+          >
+            <LanguageExplainChat onClose={closeSearchSheet} />
+          </SwipeableDrawer>
         </>
       ) : null}
 
