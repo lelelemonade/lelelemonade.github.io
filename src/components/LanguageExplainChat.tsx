@@ -77,8 +77,10 @@ function langLabel(lang: string): string {
 
 interface LanguageExplainChatProps {
   onClose: () => void;
-  /** Autofocus the query field when the card opens (PWA / mobile). */
+  /** Autofocus the query field when the sheet opens. Prefer false on mobile so the IME stays closed until tap. */
   autoFocus?: boolean;
+  /** True while the software keyboard likely covers the layout viewport. */
+  keyboardOpen?: boolean;
 }
 
 function newId(): string {
@@ -230,7 +232,8 @@ async function addFromExplain(
 
 const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
   onClose,
-  autoFocus = true,
+  autoFocus = false,
+  keyboardOpen = false,
 }) => {
   const prefersReducedMotion = useReducedMotion();
   const [input, setInput] = useState('');
@@ -244,7 +247,6 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
   const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
-  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -283,14 +285,6 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
     return () => window.clearTimeout(id);
   }, [autoFocus]);
 
-  useEffect(() => {
-    if (turns.length === 0) return;
-    messagesEndRef.current?.scrollIntoView({
-      behavior: prefersReducedMotion ? 'auto' : 'smooth',
-      block: 'end',
-    });
-  }, [turns, prefersReducedMotion]);
-
   const selectedModel =
     models.find((m) => m.id === modelId) ??
     ({
@@ -300,7 +294,7 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
 
   const send = async (): Promise<void> => {
     const message = input.trim();
-    if (!message) return;
+    if (!message || busy) return;
     abortRef.current?.abort();
     const ac = new AbortController();
     abortRef.current = ac;
@@ -310,6 +304,8 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
     setBusy(true);
     setBanner(null);
     setInput('');
+    // Dismiss IME so the sheet + composer settle back to the bottom.
+    inputRef.current?.blur();
     setTurns([{ id, query: message }]);
     try {
       const result = await explainWord(message, { model: modelId, signal: ac.signal });
@@ -379,7 +375,7 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
       <Box
         sx={{
           flexShrink: 0,
-          pt: 1.5,
+          pt: 'calc(12px + var(--safe-area-inset-top))',
           px: 2,
           pb: 1,
         }}
@@ -697,7 +693,6 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
                 ) : null}
               </Box>
             ))}
-            <div ref={messagesEndRef} />
           </Stack>
         )}
       </Box>
@@ -705,43 +700,114 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
       <Box
         sx={{
           flexShrink: 0,
-          px: 2,
-          pt: 1.25,
-          pb: 1.5,
-          borderTop: 1,
-          borderColor: 'divider',
+          px: 1.5,
+          pt: 1,
+          pb: keyboardOpen
+            ? 1
+            : 'calc(12px + var(--safe-area-inset-bottom))',
           bgcolor: 'background.paper',
         }}
       >
-        <Stack spacing={1.25} sx={{ minWidth: 0, width: '100%' }}>
-          <TextField
-            fullWidth
-            size="small"
-            multiline
-            maxRows={3}
-            placeholder="中文 / Deutsch / English / 日本語…"
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                void send();
-              }
+        <Stack spacing={0.75} sx={{ minWidth: 0, width: '100%' }}>
+          <Box
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-end',
+              gap: 0.75,
+              minWidth: 0,
+              width: '100%',
+              px: 1.5,
+              py: 0.75,
+              borderRadius: 999,
+              border: '1px solid',
+              borderColor: 'divider',
+              bgcolor: (theme) =>
+                theme.palette.mode === 'dark'
+                  ? 'rgba(255,255,255,0.08)'
+                  : 'action.hover',
             }}
-            helperText="AI detects the language you typed."
-            inputRef={inputRef}
-            sx={{ minWidth: 0 }}
-          />
+          >
+            <TextField
+              fullWidth
+              multiline
+              maxRows={4}
+              variant="standard"
+              placeholder="中文 / Deutsch / English / 日本語…"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  void send();
+                }
+              }}
+              inputRef={inputRef}
+              slotProps={{
+                input: {
+                  disableUnderline: true,
+                  sx: {
+                    fontSize: '1rem',
+                    letterSpacing: 0,
+                    lineHeight: 1.4,
+                    py: 0.5,
+                  },
+                },
+              }}
+              sx={{
+                minWidth: 0,
+                flex: '1 1 auto',
+                '& .MuiInputBase-root': {
+                  bgcolor: 'transparent',
+                },
+              }}
+            />
+            <IconButton
+              component={motion.button}
+              {...(prefersReducedMotion ? {} : pressScale)}
+              color="primary"
+              disabled={!input.trim() || busy}
+              onClick={() => void send()}
+              aria-label="Send"
+              transition={appleSpring.snappy}
+              sx={{
+                flexShrink: 0,
+                width: 36,
+                height: 36,
+                bgcolor: 'primary.main',
+                color: 'primary.contrastText',
+                '&:hover': { bgcolor: 'primary.dark' },
+                '&.Mui-disabled': {
+                  bgcolor: 'action.disabledBackground',
+                  color: 'action.disabled',
+                },
+              }}
+            >
+              {busy ? <CircularProgress size={18} color="inherit" /> : <SendIcon fontSize="small" />}
+            </IconButton>
+          </Box>
+
           <Stack
             direction="row"
             spacing={1}
             useFlexGap
-            sx={{ alignItems: 'flex-end', minWidth: 0, width: '100%' }}
+            sx={{
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              minWidth: 0,
+              width: '100%',
+              px: 0.5,
+            }}
           >
+            <Typography
+              variant="caption"
+              color="text.secondary"
+              sx={{ letterSpacing: 0, flex: '1 1 auto', minWidth: 0 }}
+            >
+              AI detects the language you typed.
+            </Typography>
             <TextField
               select
               size="small"
-              label="Model"
               value={selectedModel.id}
               disabled={busy || modelsLoading}
               onChange={(e) => {
@@ -752,10 +818,29 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
                 select: {
                   // Div-based select trigger — no editable text, so mobile IME stays closed.
                   renderValue: () => selectedModel.name,
+                  displayEmpty: true,
                 },
-                inputLabel: { shrink: true },
+                input: {
+                  sx: {
+                    typography: 'caption',
+                    fontWeight: 600,
+                    letterSpacing: 0,
+                    py: 0.25,
+                    px: 1,
+                  },
+                },
               }}
-              sx={{ flex: '1 1 auto', minWidth: 0 }}
+              sx={{
+                flex: '0 1 auto',
+                maxWidth: '46%',
+                minWidth: 0,
+                '& .MuiOutlinedInput-notchedOutline': {
+                  border: 'none',
+                },
+                '& .MuiOutlinedInput-root': {
+                  bgcolor: 'transparent',
+                },
+              }}
             >
               {(models.length ? models : [selectedModel]).map((option) => (
                 <MenuItem key={option.id} value={option.id}>
@@ -786,18 +871,6 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
                 </MenuItem>
               ))}
             </TextField>
-            <IconButton
-              component={motion.button}
-              {...(prefersReducedMotion ? {} : pressScale)}
-              color="primary"
-              disabled={!input.trim() || busy}
-              onClick={() => void send()}
-              aria-label="Search"
-              transition={appleSpring.snappy}
-              sx={{ flexShrink: 0, mb: 0.25 }}
-            >
-              {busy ? <CircularProgress size={20} /> : <SendIcon />}
-            </IconButton>
           </Stack>
         </Stack>
       </Box>
