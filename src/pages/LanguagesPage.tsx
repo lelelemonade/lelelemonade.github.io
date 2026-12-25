@@ -816,7 +816,8 @@ const LanguagesPage: React.FC = () => {
                                     pos: fixed.pos,
                                     metadata: fixed.metadata,
                                     explanations_zh: fixed.explanations_zh,
-                                    fixed: fixed.fixed,
+                                    version: fixed.version,
+                                    enrich_target_version: fixed.enrich_target_version,
                                   }
                                 : w,
                             ),

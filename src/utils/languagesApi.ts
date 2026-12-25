@@ -15,8 +15,10 @@ export interface Word {
   metadata: Record<string, unknown>;
   /** 1 = most common; omitted/null when unknown. */
   frequency_rank?: number | null;
-  /** True after admin finished audit / approved fixes. */
-  fixed?: boolean;
+  /** Enrichment schema version on this row (0 = never enriched). */
+  version?: number;
+  /** Code target; rows with version < enrich_target_version need fix. */
+  enrich_target_version?: number;
   created_at: number;
   updated_at: number;
   /** Present on list results when search matched an alternate form, not the lemma. */
@@ -70,12 +72,23 @@ export interface WordDetail {
   explanations_zh: string[];
   metadata: Record<string, unknown>;
   frequency_rank?: number | null;
-  fixed?: boolean;
+  version?: number;
+  enrich_target_version?: number;
   created_at: number;
   updated_at: number;
   links: LinkedWord[];
   senses?: WordSense[];
   forms?: WordForm[];
+}
+
+/** True when the word still needs the shared enrich / fix path. */
+export function wordNeedsEnrich(word: {
+  version?: number;
+  enrich_target_version?: number;
+}): boolean {
+  const version = word.version ?? 0;
+  const target = word.enrich_target_version ?? 2;
+  return version < target;
 }
 
 export type AuditProposalKind =
@@ -109,7 +122,10 @@ export interface AuditProposal {
 
 export interface WordAuditResult {
   word_id: string;
-  fixed: boolean;
+  version?: number;
+  enrich_target_version?: number;
+  /** @deprecated Prefer version < enrich_target_version */
+  fixed?: boolean;
   proposals: AuditProposal[];
 }
 
@@ -260,7 +276,6 @@ export async function patchWord(
     explanations_zh: string[];
     metadata: Record<string, unknown>;
     frequency_rank: number | null;
-    fixed: boolean;
   }>,
 ): Promise<WordDetail> {
   const response = await fetch(`${API_BASE}/languages/words/${encodeURIComponent(id)}`, {
