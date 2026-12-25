@@ -19,6 +19,7 @@ import {
   fetchWordAudit,
   fixWord,
   patchWord,
+  wordNeedsEnrich,
   WordDetail,
 } from '../utils/languagesApi';
 import { appleSpring, fadeUp, pressScale } from '../utils/motion';
@@ -159,7 +160,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
-    if (word.fixed) {
+    if (!wordNeedsEnrich(word)) {
       setProposals([]);
       setDrafts({});
       setLoaded(true);
@@ -197,7 +198,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
     return () => {
       cancelled = true;
     };
-  }, [word.id, word.fixed]);
+  }, [word.id, word.version, word.enrich_target_version]);
 
   const remaining = useMemo(() => proposals.length, [proposals.length]);
 
@@ -239,7 +240,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
     }
   };
 
-  if (word.fixed) {
+  if (!wordNeedsEnrich(word)) {
     return null;
   }
 
@@ -312,7 +313,7 @@ const WordAuditSection: React.FC<Props> = ({ word, onWordUpdated }) => {
 
       {!loading && loaded && remaining === 0 ? (
         <Typography variant="body2" color="text.secondary" sx={{ letterSpacing: 0 }}>
-          No audit diffs. Run fix to enrich senses/examples and mark the word fixed.
+          No audit diffs. Run fix to enrich senses/examples and stamp the current enrich version.
         </Typography>
       ) : null}
 
