@@ -27,7 +27,8 @@ import {
 } from '../utils/languagesApi';
 import { appleSpring, pressScale } from '../utils/motion';
 
-const MODEL_STORAGE_KEY = 'zhongli_explain_model_v1';const DEFAULT_MODEL_ID = 'gemini-3.5-flash-lite';
+const MODEL_STORAGE_KEY = 'zhongli_explain_model_v1';
+const DEFAULT_MODEL_ID = 'gemini-3.5-flash-lite';
 
 interface ChatTurn {
   id: string;
@@ -82,7 +83,9 @@ function langLabel(lang: string): string {
 }
 
 interface LanguageExplainChatProps {
-  onClose?: () => void;
+  onClose: () => void;
+  /** Autofocus the query field when the sheet opens (PWA / mobile). */
+  autoFocus?: boolean;
 }
 
 function newId(): string {
@@ -232,7 +235,10 @@ async function addFromExplain(
   return { created, linked, skipped, deId };
 }
 
-const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) => {
+const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({
+  onClose,
+  autoFocus = true,
+}) => {
   const prefersReducedMotion = useReducedMotion();
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
@@ -244,6 +250,8 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
   const [modelsLoading, setModelsLoading] = useState(true);
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
+  const inputRef = useRef<HTMLInputElement | HTMLTextAreaElement | null>(null);
+  const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     const ac = new AbortController();
@@ -273,6 +281,22 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
     })();
     return () => ac.abort();
   }, []);
+
+  useEffect(() => {
+    if (!autoFocus) return;
+    const id = window.setTimeout(() => {
+      inputRef.current?.focus({ preventScroll: true });
+    }, 80);
+    return () => window.clearTimeout(id);
+  }, [autoFocus]);
+
+  useEffect(() => {
+    if (turns.length === 0) return;
+    messagesEndRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'end',
+    });
+  }, [turns, prefersReducedMotion]);
 
   const selectedModel =
     models.find((m) => m.id === modelId) ??
@@ -350,16 +374,42 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
   };
 
   return (
-    <Box>
-      <Stack
-        direction="row"
-        spacing={1}
-        sx={{ mb: 1.5, alignItems: 'center', justifyContent: 'space-between' }}
+    <Box
+      sx={{
+        display: 'flex',
+        flexDirection: 'column',
+        height: '100%',
+        minHeight: 0,
+        minWidth: 0,
+      }}
+    >
+      <Box
+        sx={{
+          flexShrink: 0,
+          pt: 1,
+          px: 2,
+          pb: 1,
+        }}
       >
-        <Typography variant="h6" sx={{ letterSpacing: '-0.02em' }}>
-          Search
-        </Typography>
-        {onClose ? (
+        <Box
+          aria-hidden
+          sx={{
+            width: 36,
+            height: 4,
+            borderRadius: 2,
+            bgcolor: 'action.disabled',
+            mx: 'auto',
+            mb: 1,
+          }}
+        />
+        <Stack
+          direction="row"
+          spacing={1}
+          sx={{ alignItems: 'center', justifyContent: 'space-between' }}
+        >
+          <Typography variant="h6" sx={{ letterSpacing: '-0.02em' }}>
+            Search
+          </Typography>
           <IconButton
             component={motion.button}
             {...(prefersReducedMotion ? {} : pressScale)}
@@ -370,119 +420,42 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
           >
             <CloseIcon fontSize="small" />
           </IconButton>
-        ) : null}
-      </Stack>
+        </Stack>
+      </Box>
 
       {banner ? (
         <Alert
           severity={banner.toLowerCase().includes('fail') ? 'error' : 'success'}
-          sx={{ mb: 1.5 }}
+          sx={{ mx: 2, mb: 1, flexShrink: 0 }}
           onClose={() => setBanner(null)}
         >
           {banner}
         </Alert>
       ) : null}
 
-      <Stack spacing={1.25} sx={{ mb: 1.5, minWidth: 0, width: '100%' }}>
-        <TextField
-          fullWidth
-          size="small"
-          multiline
-          maxRows={3}
-          placeholder="中文 / Deutsch / English / 日本語…"
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              void send();
-            }
-          }}
-          helperText="AI detects the language you typed."
-          sx={{ minWidth: 0 }}
-        />
-        <Stack
-          direction="row"
-          spacing={1}
-          useFlexGap
-          sx={{ alignItems: 'flex-end', minWidth: 0, width: '100%' }}
-        >
-          <Autocomplete
-            size="small"
-            options={models.length ? models : [selectedModel]}
-            value={selectedModel}
-            loading={modelsLoading}
-            disabled={busy}
-            disableClearable
-            onChange={(_, next) => {
-              if (!next) return;
-              setModelId(next.id);
-              writeStoredModel(next.id);
-            }}
-            getOptionLabel={modelOptionLabel}
-            isOptionEqualToValue={(a, b) => a.id === b.id}
-            renderOption={(props, option) => (
-              <li {...props} key={option.id}>
-                <Box sx={{ minWidth: 0 }}>
-                  <Typography variant="body2" sx={{ fontWeight: 600, letterSpacing: 0 }}>
-                    {option.name}
-                  </Typography>
-                  <Typography
-                    variant="caption"
-                    color="text.secondary"
-                    sx={{ display: 'block', overflowWrap: 'anywhere' }}
-                  >
-                    {option.id}
-                    {option.input_price_per_m != null || option.output_price_per_m != null
-                      ? ` · ${[
-                          option.input_price_per_m != null
-                            ? `in $${option.input_price_per_m}/M`
-                            : null,
-                          option.output_price_per_m != null
-                            ? `out $${option.output_price_per_m}/M`
-                            : null,
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}`
-                      : ''}
-                  </Typography>
-                </Box>
-              </li>
-            )}
-            renderInput={(params) => (
-              <TextField {...params} label="Model" placeholder="Search models" />
-            )}
-            sx={{ flex: '1 1 auto', minWidth: 0 }}
-          />
-          <IconButton
-            component={motion.button}
-            {...(prefersReducedMotion ? {} : pressScale)}
-            color="primary"
-            disabled={!input.trim() || busy}
-            onClick={() => void send()}
-            aria-label="Search"
-            transition={appleSpring.snappy}
-            sx={{ flexShrink: 0, mb: 0.25 }}
+      <Box
+        sx={{
+          flex: '1 1 auto',
+          minHeight: 0,
+          overflowX: 'hidden',
+          overflowY: 'auto',
+          px: 2,
+          pb: 1,
+          touchAction: 'pan-y',
+          WebkitOverflowScrolling: 'touch',
+          overscrollBehavior: 'contain',
+        }}
+      >
+        {turns.length === 0 ? (
+          <Typography
+            variant="body2"
+            color="text.secondary"
+            sx={{ letterSpacing: 0, py: 1 }}
           >
-            {busy ? <CircularProgress size={20} /> : <SendIcon />}
-          </IconButton>
-        </Stack>
-      </Stack>
-
-      {turns.length > 0 ? (
-        <Box
-          sx={{
-            maxHeight: { xs: 360, sm: 420 },
-            overflowX: 'hidden',
-            overflowY: 'auto',
-            pr: 0.5,
-            minWidth: 0,
-            width: '100%',
-            touchAction: 'pan-y',
-            WebkitOverflowScrolling: 'touch',
-          }}
-        >
-          <Stack spacing={2} sx={{ minWidth: 0, width: '100%' }}>
+            Example: 犹豫、截止日期、把关…
+          </Typography>
+        ) : (
+          <Stack spacing={2} sx={{ minWidth: 0, width: '100%', pt: 0.5 }}>
             {turns.map((turn) => (
               <Box
                 key={turn.id}
@@ -520,7 +493,12 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
                       direction="row"
                       spacing={0.75}
                       useFlexGap
-                      sx={{ minWidth: 0, width: '100%', flexWrap: 'wrap', alignItems: 'center' }}
+                      sx={{
+                        minWidth: 0,
+                        width: '100%',
+                        flexWrap: 'wrap',
+                        alignItems: 'center',
+                      }}
                     >
                       {turn.result.input_language ? (
                         <Chip
@@ -544,7 +522,8 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
                         label={`LLM ${formatMs(turn.result.timings?.llm_ms ?? NaN)}`}
                         sx={{ fontWeight: 600 }}
                       />
-                      {turn.result.timings?.azure_ms != null && turn.result.timings.azure_ms > 0 ? (
+                      {turn.result.timings?.azure_ms != null &&
+                      turn.result.timings.azure_ms > 0 ? (
                         <Chip
                           size="small"
                           variant="outlined"
@@ -714,7 +693,11 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
                                 <Typography
                                   variant="body2"
                                   color="text.secondary"
-                                  sx={{ mt: 0.25, overflowWrap: 'anywhere', lineHeight: 1.45 }}
+                                  sx={{
+                                    mt: 0.25,
+                                    overflowWrap: 'anywhere',
+                                    lineHeight: 1.45,
+                                  }}
                                 >
                                   {p.explanations_zh.join(' / ')}
                                 </Typography>
@@ -728,9 +711,109 @@ const LanguageExplainChat: React.FC<LanguageExplainChatProps> = ({ onClose }) =>
                 ) : null}
               </Box>
             ))}
+            <div ref={messagesEndRef} />
           </Stack>
-        </Box>
-      ) : null}
+        )}
+      </Box>
+
+      <Box
+        sx={{
+          flexShrink: 0,
+          px: 2,
+          pt: 1.25,
+          pb: 'calc(12px + var(--safe-area-inset-bottom))',
+          borderTop: 1,
+          borderColor: 'divider',
+          bgcolor: 'background.paper',
+        }}
+      >
+        <Stack spacing={1.25} sx={{ minWidth: 0, width: '100%' }}>
+          <TextField
+            fullWidth
+            size="small"
+            multiline
+            maxRows={3}
+            placeholder="中文 / Deutsch / English / 日本語…"
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                void send();
+              }
+            }}
+            helperText="AI detects the language you typed."
+            inputRef={inputRef}
+            sx={{ minWidth: 0 }}
+          />
+          <Stack
+            direction="row"
+            spacing={1}
+            useFlexGap
+            sx={{ alignItems: 'flex-end', minWidth: 0, width: '100%' }}
+          >
+            <Autocomplete
+              size="small"
+              options={models.length ? models : [selectedModel]}
+              value={selectedModel}
+              loading={modelsLoading}
+              disabled={busy}
+              disableClearable
+              onChange={(_, next) => {
+                if (!next) return;
+                setModelId(next.id);
+                writeStoredModel(next.id);
+              }}
+              getOptionLabel={modelOptionLabel}
+              isOptionEqualToValue={(a, b) => a.id === b.id}
+              renderOption={(props, option) => (
+                <li {...props} key={option.id}>
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography variant="body2" sx={{ fontWeight: 600, letterSpacing: 0 }}>
+                      {option.name}
+                    </Typography>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: 'block', overflowWrap: 'anywhere' }}
+                    >
+                      {option.id}
+                      {option.input_price_per_m != null || option.output_price_per_m != null
+                        ? ` · ${[
+                            option.input_price_per_m != null
+                              ? `in $${option.input_price_per_m}/M`
+                              : null,
+                            option.output_price_per_m != null
+                              ? `out $${option.output_price_per_m}/M`
+                              : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}`
+                        : ''}
+                    </Typography>
+                  </Box>
+                </li>
+              )}
+              renderInput={(params) => (
+                <TextField {...params} label="Model" placeholder="Search models" />
+              )}
+              sx={{ flex: '1 1 auto', minWidth: 0 }}
+            />
+            <IconButton
+              component={motion.button}
+              {...(prefersReducedMotion ? {} : pressScale)}
+              color="primary"
+              disabled={!input.trim() || busy}
+              onClick={() => void send()}
+              aria-label="Search"
+              transition={appleSpring.snappy}
+              sx={{ flexShrink: 0, mb: 0.25 }}
+            >
+              {busy ? <CircularProgress size={20} /> : <SendIcon />}
+            </IconButton>
+          </Stack>
+        </Stack>
+      </Box>
     </Box>
   );
 };
