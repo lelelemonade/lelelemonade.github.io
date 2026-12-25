@@ -27,7 +27,6 @@ import {
 } from '@mui/material';
 import SearchIcon from '@mui/icons-material/Search';
 import ClearIcon from '@mui/icons-material/Clear';
-import AddIcon from '@mui/icons-material/Add';
 import CheckCircleOutlined from '@mui/icons-material/CheckCircleOutlined';
 import CheckCircle from '@mui/icons-material/CheckCircle';
 import SortIcon from '@mui/icons-material/Sort';
@@ -56,7 +55,6 @@ import {
 import { scrollElementIntoViewInstant, scrollWindowTo } from '../utils/scroll';
 import LanguageExplainChat from '../components/LanguageExplainChat';
 import LanguageSkillsCharts from '../components/LanguageSkillsCharts';
-import ManualAddWordDialog from '../components/ManualAddWordDialog';
 import SpeakButton from '../components/SpeakButton';
 import UsageFloat from '../components/UsageFloat';
 import methodMarkdown from '../content/languages/method.md?raw';
@@ -191,7 +189,7 @@ const LanguagesPage: React.FC = () => {
   const [sort, setSort] = useState<WordsSort>(initial.sort);
   const [sortAnchor, setSortAnchor] = useState<null | HTMLElement>(null);
   const [canWrite, setCanWrite] = useState(false);
-  const [addOpen, setAddOpen] = useState(false);
+  const [searchOpen, setSearchOpen] = useState(false);
   const [highlightId, setHighlightId] = useState<string | null>(null);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [notification, setNotification] = useState<{
@@ -490,8 +488,8 @@ const LanguagesPage: React.FC = () => {
           overflowX: 'hidden',
         }}
       >
-        {canWrite ? (
-          <LanguageExplainChat />
+        {canWrite && searchOpen ? (
+          <LanguageExplainChat onClose={() => setSearchOpen(false)} />
         ) : (
           <>
             <Typography variant="h6" sx={{ letterSpacing: '-0.02em', mb: 1 }}>
@@ -855,8 +853,8 @@ const LanguagesPage: React.FC = () => {
           <Fab
             variant="extended"
             color="primary"
-            aria-label="Manually add word"
-            onClick={() => setAddOpen(true)}
+            aria-label={searchOpen ? 'Close search' : 'Search'}
+            onClick={() => setSearchOpen((open) => !open)}
             sx={{
               position: 'fixed',
               bottom: 'calc(24px + var(--safe-area-inset-bottom))',
@@ -870,25 +868,11 @@ const LanguagesPage: React.FC = () => {
               },
             }}
           >
-            <AddIcon sx={{ mr: 1 }} />
-            Add word
+            <SearchIcon sx={{ mr: 1 }} />
+            Search
           </Fab>
         </>
       ) : null}
-
-      <ManualAddWordDialog
-        open={addOpen}
-        onClose={() => setAddOpen(false)}
-        onAdded={(language, lemma) => {
-          setLang(language);
-          setSearchTerm(lemma);
-          setLearnedFilter('unlearned');
-          setNotification({
-            message: `Added ${lemma}`,
-            severity: 'success',
-          });
-        }}
-      />
 
       <Snackbar
         open={!!notification}
