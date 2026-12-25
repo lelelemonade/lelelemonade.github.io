@@ -968,6 +968,7 @@ function queueUtterance(text: string, language: string, generation: number): Pro
       if (settled) return;
       settled = true;
       if (startTimer !== null) window.clearTimeout(startTimer);
+      if (activeUtterance === utterance) activeUtterance = null;
       resolve();
     };
 
@@ -975,6 +976,7 @@ function queueUtterance(text: string, language: string, generation: number): Pro
       if (settled) return;
       settled = true;
       if (startTimer !== null) window.clearTimeout(startTimer);
+      if (activeUtterance === utterance) activeUtterance = null;
       reject(new Error(message));
     };
 

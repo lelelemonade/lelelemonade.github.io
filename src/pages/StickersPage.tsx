@@ -263,15 +263,13 @@ const StickersPage: React.FC = () => {
         autoHideDuration={6000}
         onClose={() => setNotification(null)}
       >
-        {notification && (
-          <Alert 
-            onClose={() => setNotification(null)} 
-            severity={notification.severity}
-            sx={{ width: '100%' }}
-          >
-            {notification.message}
-          </Alert>
-        )}
+        <Alert
+          onClose={() => setNotification(null)}
+          severity={notification?.severity ?? 'info'}
+          sx={{ width: '100%' }}
+        >
+          {notification?.message}
+        </Alert>
       </Snackbar>
     </Container>
   );
