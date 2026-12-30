@@ -8,9 +8,9 @@ export interface AdminSession {
 
 export interface PasskeyLoginOptions {
   /**
-   * When false (default), uses mediation "silent" so browsers never show
-   * passkey / QR UI to visitors. When true (owner gesture), may show a
-   * platform biometric prompt — still no cross-device hybrid QR.
+   * When false (default), only restores a stored session — never calls
+   * WebAuthn. When true (owner gesture), may show a platform biometric
+   * prompt — still no cross-device hybrid QR.
    */
   interactive?: boolean;
 }
@@ -92,10 +92,21 @@ export async function validateAdminSession(session: AdminSession): Promise<boole
 }
 
 /**
+ * Restore a previously issued admin session from localStorage.
+ * Never calls WebAuthn — safe on anonymous page loads.
+ */
+export async function restoreAdminSession(): Promise<AdminSession | null> {
+  const existing = loadAdminSession();
+  if (!existing) return null;
+  if (await validateAdminSession(existing)) return existing;
+  clearAdminSession();
+  return null;
+}
+
+/**
  * Try existing device passkey for zhongli.dev.
  *
- * Default (page load): mediation "silent" + transports "internal" only —
- * no QR / security-key sheet for visitors (including Incognito).
+ * Default (page load): restore stored session only — no WebAuthn.
  *
  * Interactive (owner gesture): may show a local biometric prompt; still
  * excludes hybrid so Chrome does not offer "scan with phone".
@@ -105,13 +116,12 @@ export async function tryPasskeyAdminLogin(
 ): Promise<AdminSession | null> {
   const interactive = loginOptions.interactive === true;
 
+  const restored = await restoreAdminSession();
+  if (restored) return restored;
+  if (!interactive) return null;
+
   if (typeof window === 'undefined' || !window.PublicKeyCredential) {
     return null;
-  }
-
-  const existing = loadAdminSession();
-  if (existing && (await validateAdminSession(existing))) {
-    return existing;
   }
 
   let options: AssertionOptions;
@@ -136,14 +146,14 @@ export async function tryPasskeyAdminLogin(
           transports: ['internal'],
         })),
         userVerification: options.userVerification,
-        timeout: interactive ? options.timeout : 5_000,
+        timeout: options.timeout,
       },
-      mediation: interactive ? 'optional' : 'silent',
+      mediation: 'optional',
     });
     if (!result || result.type !== 'public-key') return null;
     credential = result as PublicKeyCredential;
   } catch {
-    // NotAllowedError / no local credential / silent mediation blocked UI.
+    // NotAllowedError / no local credential / user cancelled.
     return null;
   }
 

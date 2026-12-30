@@ -33,7 +33,7 @@ import CheckCircle from '@mui/icons-material/CheckCircle';
 import SortIcon from '@mui/icons-material/Sort';
 import { motion, useReducedMotion } from 'framer-motion';
 import ReactMarkdown from 'react-markdown';
-import { tryPasskeyAdminLogin } from '../utils/authService';
+import { restoreAdminSession } from '../utils/authService';
 import {
   displayLemmaForWord,
   ensureGermanNounGrammar,
@@ -225,12 +225,20 @@ const LanguagesPage: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const session = await tryPasskeyAdminLogin({ interactive: false });
+    const sync = async (): Promise<void> => {
+      const session = await restoreAdminSession();
       if (!cancelled) setCanWrite(!!session);
-    })();
+    };
+    void sync();
+    const onSession = (): void => {
+      void sync();
+    };
+    window.addEventListener('zhongli-admin-session', onSession);
+    window.addEventListener('storage', onSession);
     return () => {
       cancelled = true;
+      window.removeEventListener('zhongli-admin-session', onSession);
+      window.removeEventListener('storage', onSession);
     };
   }, []);
 
@@ -453,14 +461,6 @@ const LanguagesPage: React.FC = () => {
     }
   };
 
-  const handleTitleClick = async (
-    event: React.MouseEvent<HTMLHeadingElement>,
-  ): Promise<void> => {
-    if (!event.shiftKey || canWrite) return;
-    const session = await tryPasskeyAdminLogin({ interactive: true });
-    setCanWrite(!!session);
-  };
-
   const methodBody = stripFrontmatter(methodMarkdown);
 
   return (
@@ -473,11 +473,9 @@ const LanguagesPage: React.FC = () => {
         <Typography
           variant="h3"
           component="h1"
-          onClick={(e) => void handleTitleClick(e)}
           sx={{
             fontWeight: 700,
             letterSpacing: '-0.03em',
-            cursor: canWrite ? 'default' : 'text',
           }}
         >
           Languages

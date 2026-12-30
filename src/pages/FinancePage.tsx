@@ -24,7 +24,7 @@ import {
 import { CloudUpload as CloudUploadIcon } from '@mui/icons-material';
 import ReactECharts from 'echarts-for-react';
 import { motion, useReducedMotion } from 'framer-motion';
-import { tryPasskeyAdminLogin } from '../utils/authService';
+import { restoreAdminSession } from '../utils/authService';
 import {
   bulkPatchFinanceTransactions,
   classifyFinanceTransactions,
@@ -153,8 +153,8 @@ const FinancePage: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const session = await tryPasskeyAdminLogin({ interactive: false });
+    const sync = async (): Promise<void> => {
+      const session = await restoreAdminSession();
       if (cancelled) return;
       setAuthed(!!session);
       setAuthChecking(false);
@@ -164,21 +164,19 @@ const FinancePage: React.FC = () => {
           await runAiBackfill(txns);
         }
       }
-    })();
+    };
+    void sync();
+    const onSession = (): void => {
+      void sync();
+    };
+    window.addEventListener('zhongli-admin-session', onSession);
+    window.addEventListener('storage', onSession);
     return () => {
       cancelled = true;
+      window.removeEventListener('zhongli-admin-session', onSession);
+      window.removeEventListener('storage', onSession);
     };
   }, [refresh, runAiBackfill]);
-
-  const unlock = async () => {
-    const session = await tryPasskeyAdminLogin({ interactive: true });
-    setAuthed(!!session);
-    if (session) {
-      window.dispatchEvent(new Event('zhongli-admin-session'));
-      const txns = await refresh();
-      if (txns) await runAiBackfill(txns);
-    }
-  };
 
   const onUploadFiles = async (files: FileList | null) => {
     if (!files || files.length === 0) return;
@@ -414,15 +412,7 @@ const FinancePage: React.FC = () => {
           <Typography variant="h3" sx={{ fontWeight: 700, letterSpacing: '-0.03em', mb: 1.5 }}>
             Finance
           </Typography>
-          <Typography color="text.secondary" sx={{ mb: 3 }}>
-            This tab is locked. Shift+click the site title in the header, or unlock here with your
-            passkey.
-          </Typography>
-          <motion.div {...pressScale}>
-            <Button variant="contained" onClick={unlock}>
-              Unlock with passkey
-            </Button>
-          </motion.div>
+          <Typography color="text.secondary">This page is not available.</Typography>
         </motion.div>
       </Container>
     );

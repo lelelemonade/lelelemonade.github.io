@@ -38,7 +38,10 @@ import { pageTransition } from '../utils/motion';
 import { scrollWindowTo } from '../utils/scroll';
 import { blurActiveElement, restoreFocus } from '../utils/focus';
 import SpeechFailureDialog from '../components/SpeechFailureDialog';
-import { tryPasskeyAdminLogin } from '../utils/authService';
+import { restoreAdminSession, tryPasskeyAdminLogin } from '../utils/authService';
+
+/** Hidden owner unlock: press-and-hold the brand for this long. */
+const BRAND_UNLOCK_HOLD_MS = 4000;
 
 const safeBottomFab = {
   position: 'fixed' as const,
@@ -71,6 +74,9 @@ const MainLayout: React.FC = () => {
   const [showScrollTop, setShowScrollTop] = useState<boolean>(false);
   const [hasAdminSession, setHasAdminSession] = useState<boolean>(false);
   const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const brandHoldTimerRef = useRef<number | null>(null);
+  const brandHoldTriggeredRef = useRef(false);
+  const brandUnlockingRef = useRef(false);
   const location = useLocation();
   const prefersReducedMotion = useReducedMotion();
 
@@ -90,13 +96,13 @@ const MainLayout: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    const probe = async (): Promise<void> => {
-      const session = await tryPasskeyAdminLogin({ interactive: false });
+    const sync = async (): Promise<void> => {
+      const session = await restoreAdminSession();
       if (!cancelled) setHasAdminSession(!!session);
     };
-    void probe();
+    void sync();
     const onSession = (): void => {
-      void probe();
+      void sync();
     };
     window.addEventListener('zhongli-admin-session', onSession);
     window.addEventListener('storage', onSession);
@@ -107,15 +113,72 @@ const MainLayout: React.FC = () => {
     };
   }, []);
 
-  const handleBrandClick = async (
+  useEffect(() => {
+    return () => {
+      if (brandHoldTimerRef.current != null) {
+        window.clearTimeout(brandHoldTimerRef.current);
+        brandHoldTimerRef.current = null;
+      }
+    };
+  }, []);
+
+  const clearBrandHold = (): void => {
+    if (brandHoldTimerRef.current != null) {
+      window.clearTimeout(brandHoldTimerRef.current);
+      brandHoldTimerRef.current = null;
+    }
+  };
+
+  const handleBrandPointerDown = (
+    event: React.PointerEvent<HTMLAnchorElement>,
+  ): void => {
+    if (hasAdminSession || brandUnlockingRef.current) return;
+    // Primary button / touch / pen only — ignore right-click and extras.
+    if (event.button !== 0) return;
+    brandHoldTriggeredRef.current = false;
+    clearBrandHold();
+    // Capture so small pointer drift off the text does not cancel the hold.
+    event.currentTarget.setPointerCapture(event.pointerId);
+    brandHoldTimerRef.current = window.setTimeout(() => {
+      brandHoldTimerRef.current = null;
+      brandHoldTriggeredRef.current = true;
+      brandUnlockingRef.current = true;
+      void (async () => {
+        const session = await tryPasskeyAdminLogin({ interactive: true });
+        setHasAdminSession(!!session);
+        if (session) {
+          window.dispatchEvent(new Event('zhongli-admin-session'));
+        }
+        brandUnlockingRef.current = false;
+      })();
+    }, BRAND_UNLOCK_HOLD_MS);
+  };
+
+  const handleBrandPointerEnd = (
+    event: React.PointerEvent<HTMLAnchorElement>,
+  ): void => {
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+    clearBrandHold();
+  };
+
+  const handleBrandClick = (
     event: React.MouseEvent<HTMLAnchorElement>,
-  ): Promise<void> => {
-    if (!event.shiftKey || hasAdminSession) return;
-    event.preventDefault();
-    const session = await tryPasskeyAdminLogin({ interactive: true });
-    setHasAdminSession(!!session);
-    if (session) {
-      window.dispatchEvent(new Event('zhongli-admin-session'));
+  ): void => {
+    // After a successful hold unlock (or mid-prompt), do not navigate home.
+    if (brandHoldTriggeredRef.current) {
+      event.preventDefault();
+      brandHoldTriggeredRef.current = false;
+    }
+  };
+
+  const handleBrandContextMenu = (
+    event: React.MouseEvent<HTMLAnchorElement>,
+  ): void => {
+    // Keep long-press from opening the OS context menu while holding.
+    if (brandHoldTimerRef.current != null || brandHoldTriggeredRef.current) {
+      event.preventDefault();
     }
   };
 
@@ -247,8 +310,12 @@ const MainLayout: React.FC = () => {
               variant="h6"
               component={Link}
               to="/"
+              onPointerDown={handleBrandPointerDown}
+              onPointerUp={handleBrandPointerEnd}
+              onPointerCancel={handleBrandPointerEnd}
+              onLostPointerCapture={clearBrandHold}
               onClick={handleBrandClick}
-              title="Shift+click to unlock admin"
+              onContextMenu={handleBrandContextMenu}
               sx={{
                 flexGrow: 1,
                 fontWeight: 700,
@@ -258,6 +325,10 @@ const MainLayout: React.FC = () => {
                 display: 'flex',
                 alignItems: 'center',
                 fontSize: { xs: '1.05rem', md: '1.15rem' },
+                userSelect: 'none',
+                WebkitUserSelect: 'none',
+                WebkitTouchCallout: 'none',
+                touchAction: 'manipulation',
               }}
             >
               ZhongLi Shen
