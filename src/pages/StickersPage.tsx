@@ -17,7 +17,7 @@ import { Search as SearchIcon, CloudUpload } from '@mui/icons-material';
 import { motion, useReducedMotion } from 'framer-motion';
 import StickerCard from '../components/StickerCard';
 import UploadDialog from '../components/UploadDialog';
-import { tryPasskeyAdminLogin } from '../utils/authService';
+import { restoreAdminSession } from '../utils/authService';
 import { listS3Stickers, uploadStickerToS3, S3Sticker } from '../utils/s3Service';
 import { appleSpring, fadeOnly } from '../utils/motion';
 
@@ -41,28 +41,26 @@ const StickersPage: React.FC = () => {
     loadStickers();
   }, []);
 
-  // Silent probe only (no QR / passkey sheet for visitors). Owner unlock:
-  // Shift+click the "Stickers" heading for an interactive platform prompt.
+  // Restore stored session only — never call WebAuthn on load.
+  // Owner unlock: press-and-hold the header brand for 4s.
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const session = await tryPasskeyAdminLogin({ interactive: false });
-      if (!cancelled) {
-        setCanWrite(!!session);
-      }
-    })();
+    const sync = async (): Promise<void> => {
+      const session = await restoreAdminSession();
+      if (!cancelled) setCanWrite(!!session);
+    };
+    void sync();
+    const onSession = (): void => {
+      void sync();
+    };
+    window.addEventListener('zhongli-admin-session', onSession);
+    window.addEventListener('storage', onSession);
     return () => {
       cancelled = true;
+      window.removeEventListener('zhongli-admin-session', onSession);
+      window.removeEventListener('storage', onSession);
     };
   }, []);
-
-  const handleTitleClick = async (
-    event: React.MouseEvent<HTMLHeadingElement>,
-  ): Promise<void> => {
-    if (!event.shiftKey || canWrite) return;
-    const session = await tryPasskeyAdminLogin({ interactive: true });
-    setCanWrite(!!session);
-  };
 
   // Filter stickers based on search term
   useEffect(() => {
@@ -156,13 +154,10 @@ const StickersPage: React.FC = () => {
           variant="h2"
           component="h1"
           gutterBottom
-          onClick={handleTitleClick}
           sx={{
             mb: 1,
             fontWeight: 700,
             letterSpacing: '-0.022em',
-            cursor: canWrite ? 'default' : 'text',
-            userSelect: 'none',
           }}
         >
           Stickers

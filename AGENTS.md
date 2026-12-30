@@ -77,7 +77,7 @@ All mount the same **`App`** and router tree; only bootstrap and SW behavior dif
 - Storage is **Cloudflare R2** (`storage-zhongli`), not Amazon S3. The browser still uses `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner` because R2 speaks the S3 API; there is no Amazon AWS backend for stickers.
 - Creds API is the Cloudflare Worker in `api-zhongli` (`https://api.zhongli.dev`). No Lambda / STS.
 - `src/utils/s3Service.ts` fetches **read-only** temp credentials from `POST https://api.zhongli.dev/api-zhongli` for list/view, and **write** credentials from `POST https://api.zhongli.dev/write` only when an admin session exists.
-- `src/utils/authService.ts` silently probes for a local platform passkey on Stickers (`mediation: 'silent'`, `transports: ['internal']` only — never hybrid QR for visitors). Upload FAB shows only after success; session in `localStorage` (`zhongli_admin_session_v1`). Owner unlock without a session: **Shift+click** the Stickers heading (interactive, still no hybrid).
+- `src/utils/authService.ts` restores a stored admin session from `localStorage` (`zhongli_admin_session_v1`) on load — never calls WebAuthn for visitors. Upload FAB / write UI show only after a live session. Owner unlock: **press-and-hold** the header brand (“ZhongLi Shen”) for **4s** (interactive platform prompt, still no hybrid QR).
 - Passkey **public** verifier + session HMAC live as Worker/GitHub secrets in `api-zhongli` — never commit private keys or `SESSION_SECRET`.
 - When changing R2 or API behavior, keep error handling and caching behavior in `s3Service.ts` consistent with existing patterns.
 

@@ -24,7 +24,7 @@ import {
   Delete as DeleteIcon,
 } from '@mui/icons-material';
 import { motion, useReducedMotion } from 'framer-motion';
-import { tryPasskeyAdminLogin } from '../utils/authService';
+import { restoreAdminSession } from '../utils/authService';
 import {
   createLink,
   createWord,
@@ -85,15 +85,23 @@ const LanguageWordPage: React.FC = () => {
 
   useEffect(() => {
     let cancelled = false;
-    (async () => {
-      const session = await tryPasskeyAdminLogin({ interactive: false });
+    const sync = async (): Promise<void> => {
+      const session = await restoreAdminSession();
       if (!cancelled) {
         setCanWrite(!!session);
         setAuthReady(true);
       }
-    })();
+    };
+    void sync();
+    const onSession = (): void => {
+      void sync();
+    };
+    window.addEventListener('zhongli-admin-session', onSession);
+    window.addEventListener('storage', onSession);
     return () => {
       cancelled = true;
+      window.removeEventListener('zhongli-admin-session', onSession);
+      window.removeEventListener('storage', onSession);
     };
   }, []);
 
